@@ -205,3 +205,18 @@ img{max-width:100%}
   .hero-stats{grid-template-columns:1fr 1fr}
 }
 @media(prefers-reduced-motion:reduce){.skeleton{animation:none}.progress i{transition:none}}
+/* Rider / Driver account type */
+.role-picker{display:flex;flex-direction:column;gap:8px;margin:6px 0 4px}
+.role-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.role-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:16px;border-radius:16px;border:2px solid var(--border);background:var(--surface2);color:var(--text);cursor:pointer;min-height:132px;transition:border-color .15s,transform .15s}
+.role-card:hover{transform:translateY(-1px)}
+.role-card.on{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+.role-card b{font-size:1.05rem}.role-card small{font-weight:700;color:var(--teal)}
+.role-card p{margin:0;color:var(--muted);font-size:.86rem;line-height:1.45}
+.role-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--surface);border:1px solid var(--border);color:var(--accent)}
+.role-check{display:inline-flex;align-items:center;gap:4px;font-size:.78rem;font-weight:800;color:var(--teal)}
+.role-banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.role-banner .muted{flex:1;min-width:220px}
+.user-chip .badge{white-space:nowrap}
+@media(max-width:640px){.role-grid{grid-template-columns:1fr 1fr;gap:10px}.role-card{padding:13px;min-height:150px}.user-chip span{display:none}.user-chip .badge{display:inline-flex}}
+@media(max-width:380px){.role-grid{grid-template-columns:1fr}.role-card{min-height:0}}

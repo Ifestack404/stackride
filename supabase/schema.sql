@@ -2,8 +2,18 @@
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text, avatar_url text, phone text, city text default 'lagos',
+  role text not null default 'rider' check (role in ('rider','driver')),
   created_at timestamptz default now()
 );
+-- Account role for existing installs (also in supabase/role-schema.sql)
+alter table public.profiles
+  add column if not exists role text not null default 'rider';
+update public.profiles set role = 'rider'
+  where role is null or role not in ('rider','driver');
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles
+  add constraint profiles_role_check check (role in ('rider','driver'));
+create index if not exists profiles_role_idx on public.profiles(role);
 create table if not exists public.trips (
   id uuid primary key default gen_random_uuid(),
   rider_id uuid references auth.users(id) on delete set null,

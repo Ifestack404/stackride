@@ -1,12 +1,12 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react'
-import {Link} from 'react-router-dom'
-import {Car,Shield,Star,Share2,X,Search,ChevronRight,Check,Bell,LogOut,Tag,Heart,Headset,Siren} from 'lucide-react'
+import {Link,useNavigate} from 'react-router-dom'
+import {Car,Shield,Star,Share2,X,Search,ChevronRight,Check,Bell,LogOut,Tag,Heart,Headset,Siren,History as HistoryIcon,User} from 'lucide-react'
 import {CITIES,PLACES,CLASSES,DRIVERS,PROMOS,SEED_TRIPS,FAQS,routeStats,fareFor,money} from './data.js'
 import {Button,Badge,Card,Input,Label,Switch,Tabs,Progress,Avatar,Accordion,Dialog,Stars} from './ui.jsx'
-import {getSupabase,supabaseReady} from './supabase.js'
+import {getSupabase,supabaseReady,fetchProfileRole,syncProfileRole} from './supabase.js'
 import {payWithPaystack,paystackConfigured,paystackTestMode} from './payments.js'
 import {clientConfig,smsSend,smsVerify,kycVerify,paystackSplit,registerPush,broadcastDriverLocation,watchGeolocation} from './integrations.js'
-import {useApp,carbonSaved,notify,enableNotifications,InstallButton,surgeInfo} from './shared.jsx'
+import {useApp,load,save,carbonSaved,notify,enableNotifications,InstallButton,surgeInfo,ROLES,normalizeRole,roleLabel,savedRole,persistRole} from './shared.jsx'
 export function History(){
   const{trips,city,points,favRoutes,setFavRoutes,toast}=useApp();const[filter,setFilter]=useState('all');const[q,setQ]=useState('')
   const list=trips.filter(t=>(filter==='all'||t.status===filter||(filter==='favourites'&&favRoutes.some(f=>f.fromName===t.from&&f.toName===t.to)))&&(t.from+t.to+t.driver).toLowerCase().includes(q.toLowerCase()))
@@ -92,13 +92,16 @@ function BarChart({data,labels,format}){
   <div className="bar" style={{height:Math.max(8,v/max*140)+'px'}}/><span className="bar-label">{labels[i]}</span></div>)}</div>
 }
 export function Driver(){
-  const{city,toast}=useApp();const[online,setOnline]=useState(true);const[requests,setRequests]=useState([
+  const{city,toast,user}=useApp();const[online,setOnline]=useState(true);const[requests,setRequests]=useState([
     {id:1,from:'Lekki Phase 1',to:'Victoria Island',fare:3850,km:9.4,cls:'Economy'},
     {id:2,from:'Yaba — Tejuosho Market',to:'Ikeja City Mall',fare:6100,km:14.2,cls:'Comfort'},
     {id:3,from:'Ikoyi — Awolowo Road',to:'Murtala Muhammed Airport',fare:9800,km:21.7,cls:'StackXL'}])
   return <section className="wrap section"><div className="section-head"><h1>Driver dashboard</h1>
     <span className="online-toggle"><Badge tone={online?'ok':'warn'}>{online?'Online — receiving requests':'Offline'}</Badge>
     <Switch checked={online} onChange={v=>{setOnline(v);toast(v?'You are online':'You are offline')}} label="Online"/></span></div>
+  {normalizeRole(user?.role)==='driver'
+    ?<Card className="role-banner"><b>🚗 Driver account</b><span className="muted">Finish onboarding: verify KYC below, broadcast GPS, then go online to receive requests.</span><a href="#driver-kyc"><Button variant="ghost">Complete KYC</Button></a></Card>
+    :<Card className="role-banner"><b>Want to drive?</b><span className="muted">Switch your account type to Driver on the Account page to earn with StackRide.</span><Link to="/account"><Button variant="ghost">Switch to Driver</Button></Link></Card>}
   <div className="grid4">
     {[['Today earnings',money(48250,city),'▲ 18% vs yesterday'],['Trips today','14','3 scheduled'],['Rating','4.92 ★','Last 100 trips'],['Acceptance','96%','Keep above 90%']].map(([t,v,d])=>
     <Card key={t} className="stat"><p className="muted">{t}</p><h2>{v}</h2><small>{d}</small></Card>)}
@@ -174,38 +177,87 @@ export function Support(){
   <Button onClick={()=>{if(!msg.trim())return toast('Write a message first');setMsg('');toast('Support ticket created — reply within 24h (demo)')}}>Send message</Button>
   <p className="muted small">Or WhatsApp IFE STACK: <a href="https://wa.me/2348055246808" target="_blank" rel="noreferrer">0805 524 6808</a></p></Card></section>
 }
+export function RolePicker({value,onChange,legend='I am joining as'}){
+  return <div className="role-picker">
+    <Label>{legend}</Label>
+    <div className="role-grid" role="radiogroup" aria-label="Account type: Rider or Driver">
+      {Object.values(ROLES).map(r=><button key={r.id} type="button" role="radio" aria-checked={value===r.id}
+        className={'role-card '+(value===r.id?'on':'')} onClick={()=>onChange(r.id)}>
+        <span className="role-icon" aria-hidden="true">{r.id==='driver'?<Car size={26}/>:<User size={26}/>}</span>
+        <b>{r.icon} {r.label}</b><small>{r.tagline}</small><p>{r.desc}</p>
+        {value===r.id&&<span className="role-check"><Check size={14}/> Selected</span>}
+      </button>)}
+    </div>
+  </div>
+}
 export function Account(){
-  const{user,setUser,toast}=useApp();const[name,setName]=useState('');const[email,setEmail]=useState('');const[pass,setPass]=useState('');const[mode,setMode]=useState('signin')
+  const{user,setUser,toast}=useApp();const nav=useNavigate()
+  const[name,setName]=useState('');const[email,setEmail]=useState('');const[pass,setPass]=useState('');const[mode,setMode]=useState('signup')
+  const[role,setRole]=useState(()=>normalizeRole(user?.role||savedRole()))
   const[profile,setProfile]=useState(()=>load('sr-profile',{name:'',phone:'',avatar:''}))
-  const demoIn=()=>{const n=name.trim()||'Stack Rider';setUser({name:n,email:email||'rider@stackride.demo',avatar:profile.avatar,provider:'demo'});toast('Welcome, '+n.split(' ')[0]+' 👋')}
-  const google=async()=>{const supabase=await getSupabase();if(!supabase)return toast('Google sign-in activates when Supabase env vars are added — demo sign-in works now')
-    const{error}=await supabase.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/account'}});if(error)toast(error.message)}
-  const emailAuth=async()=>{const supabase=await getSupabase();if(!supabase)return demoIn()
-    const fn=mode==='signin'?supabase.auth.signInWithPassword({email,password:pass}):supabase.auth.signUp({email,password:pass})
-    const{error}=await fn;if(error)toast(error.message);else toast(mode==='signin'?'Signed in ✓':'Account created — check email to confirm')}
+  useEffect(()=>{if(user?.role)setRole(normalizeRole(user.role))},[user?.role])
+  const chooseRole=r=>{const next=persistRole(r);setRole(next);save('sr-pending-role',next)}
+  const goHome=r=>nav(ROLES[normalizeRole(r)].home)
+  const demoIn=()=>{const r=persistRole(role);const n=name.trim()||(r==='driver'?'Stack Driver':'Stack Rider')
+    setUser({name:n,email:email||r+'@stackride.demo',avatar:profile.avatar,provider:'demo',role:r})
+    toast('Welcome, '+n.split(' ')[0]+' 👋 '+roleLabel(r)+' account');goHome(r)}
+  const google=async()=>{const r=persistRole(role);save('sr-pending-role',r) // preserved across the OAuth redirect
+    const supabase=await getSupabase();if(!supabase)return toast('Google sign-in activates when Supabase env vars are added — demo sign-in works now')
+    const{error}=await supabase.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/account',queryParams:{prompt:'select_account'}}})
+    if(error)toast(error.message)}
+  const emailAuth=async()=>{const r=persistRole(role);save('sr-pending-role',r)
+    const supabase=await getSupabase();if(!supabase)return demoIn()
+    if(mode==='signup'){
+      const{data,error}=await supabase.auth.signUp({email,password:pass,options:{data:{role:r,full_name:name.trim()||undefined},emailRedirectTo:location.origin+'/account'}})
+      if(error)return toast(error.message)
+      if(data.session?.user){await syncProfileRole(supabase,data.session.user,r);localStorage.removeItem('sr-pending-role')
+        toast(roleLabel(r)+' account created ✓');goHome(r)}
+      else toast(roleLabel(r)+' account created — check email to confirm, your role is saved')
+    }else{
+      const{data,error}=await supabase.auth.signInWithPassword({email,password:pass})
+      if(error)return toast(error.message)
+      const saved=await fetchProfileRole(supabase,data.user.id)
+      const finalRole=persistRole(saved||data.user.user_metadata?.role||r)
+      if(!saved)await syncProfileRole(supabase,data.user,finalRole)
+      localStorage.removeItem('sr-pending-role');toast('Signed in as '+roleLabel(finalRole)+' ✓');goHome(finalRole)
+    }}
+  const switchRole=async r=>{const next=persistRole(r);setRole(next)
+    const p={...profile,role:next};setProfile(p);save('sr-profile',p)
+    if(user)setUser({...user,role:next})
+    const supabase=await getSupabase()
+    if(supabase&&user?.provider==='supabase'){const{data}=await supabase.auth.getSession()
+      if(data.session?.user)await syncProfileRole(supabase,data.session.user,next)}
+    toast('Account type: '+roleLabel(next)+' ✓')}
   const onAvatar=e=>{const f=e.target.files?.[0];if(!f)return;const r=new FileReader();r.onload=()=>{const p={...profile,avatar:r.result};setProfile(p);save('sr-profile',p);if(user)setUser({...user,avatar:r.result});toast('Avatar updated ✓')};r.readAsDataURL(f)}
+  const activeRole=normalizeRole(user?.role||role)
   return <section className="wrap section"><h1>Account</h1><div className="grid2">
   {user?<Card className="account-card"><Avatar src={user.avatar||profile.avatar} name={user.name} size={84}/>
-    <h2>{user.name}</h2><p className="muted">{user.email} · {user.provider==='supabase'?'Supabase account':'Demo account'}</p>
+    <h2>{user.name}</h2>
+    <p className="row-gap slim-row"><Badge tone={activeRole==='driver'?'accent':'ok'}>{ROLES[activeRole].icon} {roleLabel(activeRole)} account</Badge>
+    <span className="muted">{user.email} · {user.provider==='supabase'?'Supabase account':'Demo account'}</span></p>
+    <RolePicker value={activeRole} onChange={switchRole} legend="Account type — switch anytime"/>
+    <Link to={ROLES[activeRole].home}><Button className="big">{ROLES[activeRole].cta}</Button></Link>
+    {activeRole==='driver'&&<p className="muted small">Driver onboarding: complete KYC in the <Link to="/driver#driver-kyc">driver dashboard</Link> before going online.</p>}
     <Label>Profile photo</Label><input type="file" accept="image/*" onChange={onAvatar} aria-label="Upload avatar"/>
     <Label>Display name</Label><Input value={profile.name} placeholder={user.name} onChange={e=>setProfile({...profile,name:e.target.value})}/>
     <Label>Phone</Label><Input value={profile.phone} placeholder="+234…" onChange={e=>setProfile({...profile,phone:e.target.value})}/>
-    <div className="row-gap"><Button onClick={()=>{save('sr-profile',profile);if(profile.name)setUser({...user,name:profile.name});toast('Profile saved ✓')}}>Save profile</Button>
+    <div className="row-gap"><Button onClick={()=>{save('sr-profile',{...profile,role:activeRole});if(profile.name)setUser({...user,name:profile.name,role:activeRole});toast('Profile saved ✓')}}>Save profile</Button>
     <InstallButton/>
     <Button variant="danger" onClick={async()=>{const supabase=await getSupabase();if(supabase)await supabase.auth.signOut();setUser(null);toast('Signed out')}}><LogOut size={16}/> Sign out</Button></div></Card>
-  :<Card className="account-card"><h2>{mode==='signin'?'Welcome back':'Create account'}</h2>
-    <p className="muted">{supabaseReady?'Real accounts via Supabase.':'Demo mode — add Supabase env vars for real accounts (schema in repo).'}</p>
-    <Button variant="ghost" className="big google" onClick={google}><b>G</b> Continue with Google</Button>
+  :<Card className="account-card"><h2>{mode==='signin'?'Welcome back':'Create your account'}</h2>
+    <p className="muted">First, tell us who you are — {supabaseReady?'real accounts via Supabase.':'demo mode, add Supabase env vars for real accounts.'}</p>
+    <RolePicker value={role} onChange={chooseRole}/>
+    <Button variant="ghost" className="big google" onClick={google}><b>G</b> Continue with Google as {roleLabel(role)}</Button>
     <div className="divider">or with email</div>
     <Label>Name</Label><Input value={name} onChange={e=>setName(e.target.value)} placeholder="Your name"/>
     <Label>Email</Label><Input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/>
     <Label>Password</Label><Input type="password" value={pass} onChange={e=>setPass(e.target.value)} placeholder="At least 6 characters"/>
-    <Button className="big" onClick={emailAuth}>{mode==='signin'?'Sign in':'Create account'}</Button>
+    <Button className="big" onClick={emailAuth}>{mode==='signin'?'Sign in as '+roleLabel(role):'Create '+roleLabel(role)+' account'}</Button>
     <button className="link-btn" onClick={()=>setMode(mode==='signin'?'signup':'signin')}>{mode==='signin'?'New here? Create account':'Already have an account? Sign in'}</button>
-    <Button variant="ghost" onClick={demoIn}>Continue as demo rider</Button></Card>}
+    <Button variant="ghost" onClick={demoIn}>Continue as demo {roleLabel(role).toLowerCase()}</Button></Card>}
   <div className="stack">
-    <Card><h3>Quick links</h3>{[['/history','Trip history'],['/wallet','Wallet & promos'],['/saved','Saved places'],['/safety','Safety centre'],['/support','Support']].map(([to,l])=>
-    <Link key={to} to={to} className="mini-row link-row"><span>{l}</span><ChevronRight size={16}/></Link>)}</Card>
+    <Card><h3>Quick links</h3>{[[ROLES[activeRole].home,ROLES[activeRole].cta],['/history','Trip history'],['/wallet','Wallet & promos'],['/saved','Saved places'],['/safety','Safety centre'],['/support','Support']].map(([to,l])=>
+    <Link key={to+l} to={to} className="mini-row link-row"><span>{l}</span><ChevronRight size={16}/></Link>)}</Card>
     <PhoneOtp/>
     <Card><h3>Notifications</h3><p className="muted">Driver arrival, scheduled-ride reminders (30 min before), payment receipts and SOS alerts. {clientConfig.firebase?'Firebase push configured.':'Local notifications active — add Firebase env vars for real push.'}</p>
     <Button variant="ghost" onClick={()=>enableNotifications(toast)}><Bell size={16}/> Enable notifications</Button>
@@ -289,7 +341,7 @@ function DriverExtras(){
     <span className="online-toggle"><Badge tone={gps?'ok':'warn'}>{gps?'Broadcasting':'Off'}</Badge>
     <Switch checked={gps} onChange={v=>{setGps(v);toast(v?'GPS broadcast on':'GPS broadcast off')}} label="GPS"/></span>
     {gpsMsg&&<p className="muted small">{gpsMsg}</p>}</Card>
-  <Card><h3>🪪 Driver KYC <Badge tone={kyc.status==='verified'?'ok':'warn'}>{kyc.status}</Badge></h3>
+  <div id="driver-kyc"><Card><h3>🪪 Driver KYC onboarding <Badge tone={kyc.status==='verified'?'ok':'warn'}>{kyc.status}</Badge></h3>
     <p className="muted">VerifyMe/QoreID or Smile ID when configured; demo pending review otherwise. ID numbers are sent to the provider only, never stored here.</p>
     <Label>Full legal name</Label><Input value={form.fullName} onChange={e=>setForm({...form,fullName:e.target.value})} placeholder="As on your ID"/>
     <Label>Phone</Label><Input value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})} placeholder="+234…"/>
@@ -298,7 +350,7 @@ function DriverExtras(){
     <Label>ID number</Label><Input value={form.idNumber} onChange={e=>setForm({...form,idNumber:e.target.value})} placeholder="ID number"/>
     <label className="muted small"><input type="checkbox" checked={form.consent} onChange={e=>setForm({...form,consent:e.target.checked})}/> I consent to identity verification</label>
     <Button onClick={submitKyc} disabled={busy}>{busy?'Verifying…':'Verify identity'}</Button>
-    {kyc.reference&&<p className="muted small">{kyc.provider} · {kyc.reference} · {kyc.at}</p>}</Card>
+    {kyc.reference&&<p className="muted small">{kyc.provider} · {kyc.reference} · {kyc.at}</p>}</Card></div>
   <Card><h3>💳 Request payout</h3>
     <p className="muted">Paystack split/transfer to your bank. Test mode until compliance + live keys; live payouts stay blocked until explicitly enabled.</p>
     <Label>Account name</Label><Input value={payForm.name} onChange={e=>setPayForm({...payForm,name:e.target.value})} placeholder="Bank account name"/>

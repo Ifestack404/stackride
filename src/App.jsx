@@ -3,10 +3,10 @@ import {BrowserRouter,Routes,Route,Navigate,Link,NavLink,useNavigate,useLocation
 import {Car,MapPin,Navigation,Clock,Wallet as WalletIcon,History as HistoryIcon,Shield,Star,Phone,MessageCircle,Share2,X,Menu,Sun,Moon,Home as HomeIcon,User,LayoutDashboard,BarChart3,Tag,Heart,Calendar,Search,ChevronRight,Check,Bell,LogOut,Download,CircleDollarSign,Route as RouteIcon,Headset,Siren} from 'lucide-react'
 import {CITIES,PLACES,CLASSES,DRIVERS,PROMOS,SEED_TRIPS,FAQS,routeStats,fareFor,money} from './data.js'
 import {Button,Badge,Card,Input,Label,Switch,Tabs,Progress,Avatar,Accordion,Dialog,Toasts,Stars} from './ui.jsx'
-import {getSupabase,supabaseReady} from './supabase.js'
+import {getSupabase,supabaseReady,fetchProfileRole,syncProfileRole} from './supabase.js'
 import {payWithPaystack,paystackConfigured,paystackTestMode} from './payments.js'
 import {mapsConfigured,mapsPlaces,mapsDirections,emailReceipt,subscribeDriverLocation} from './integrations.js'
-import {load,save,Ctx,useApp,carbonSaved,pointsFor,surgeInfo,osrmRoute,notify,InstallButton} from './shared.jsx'
+import {load,save,Ctx,useApp,carbonSaved,pointsFor,surgeInfo,osrmRoute,notify,InstallButton,ROLES,normalizeRole,roleLabel,savedRole,persistRole} from './shared.jsx'
 
 
 function Provider({children}){
@@ -31,8 +31,19 @@ function Provider({children}){
   useEffect(()=>{const iv=setInterval(()=>{const now=Date.now();scheduled.forEach(r=>{const at=new Date(r.at).getTime()
     if(r.remind!==false&&at>now&&at-now<30*60000&&!r.reminded){notify('StackRide scheduled ride soon 🚗',r.from+' → '+r.to+' at '+new Date(r.at).toLocaleTimeString())
     setScheduled(x=>x.map(y=>y.id===r.id?{...y,reminded:true}:y))}})},60000);return ()=>clearInterval(iv)},[scheduled])
-  useEffect(()=>{if(!supabaseReady)return;let lis;const start=async()=>{const supabase=await getSupabase();if(!supabase)return;supabase.auth.getSession().then(({data})=>{if(data.session?.user){const u=data.session.user;setUser({name:u.user_metadata?.full_name||u.email,email:u.email,avatar:u.user_metadata?.avatar_url||'',provider:'supabase'})}})
-    lis=supabase.auth.onAuthStateChange((_e,s)=>{if(s?.user){const u=s.user;setUser({name:u.user_metadata?.full_name||u.email,email:u.email,avatar:u.user_metadata?.avatar_url||'',provider:'supabase'})}}).data}
+  useEffect(()=>{if(!supabaseReady)return;let lis
+    // Resolve Rider/Driver on every session: a role chosen on the account
+    // page before Google/email sign-in (sr-pending-role) wins, then the
+    // saved profile role, then auth metadata, then the local choice.
+    const applySession=async(supabase,u)=>{if(!u)return
+      const pending=load('sr-pending-role',null)
+      const profileRole=pending?null:await fetchProfileRole(supabase,u.id)
+      const role=persistRole(pending||profileRole||u.user_metadata?.role||savedRole())
+      if(pending){localStorage.removeItem('sr-pending-role');syncProfileRole(supabase,u,role)}
+      else if(!profileRole)syncProfileRole(supabase,u,role)
+      setUser(prev=>({...prev,name:u.user_metadata?.full_name||u.email,email:u.email,avatar:u.user_metadata?.avatar_url||prev?.avatar||'',provider:'supabase',role}))}
+    const start=async()=>{const supabase=await getSupabase();if(!supabase)return;supabase.auth.getSession().then(({data})=>applySession(supabase,data.session?.user))
+    lis=supabase.auth.onAuthStateChange((_e,s)=>{if(s?.user)applySession(supabase,s.user)}).data}
     const idle=window.requestIdleCallback?requestIdleCallback(start,{timeout:1500}):setTimeout(start,600)
     return ()=>{window.cancelIdleCallback?cancelIdleCallback(idle):clearTimeout(idle);lis?.subscription.unsubscribe()}},[])
   return <Ctx.Provider value={{theme,setTheme,city,setCity,user,setUser,trips,setTrips,wallet,setWallet,saved,setSaved,scheduled,setScheduled,promo,setPromo,points,setPoints,favRoutes,setFavRoutes,payments,setPayments,toast}}>{children}<Toasts items={toasts}/></Ctx.Provider>
@@ -49,7 +60,7 @@ function Header(){
     <div className="header-actions">
       <div className="city-toggle" role="group" aria-label="City">{Object.values(CITIES).map(c=><button key={c.id} className={city===c.id?'on':''} onClick={()=>setCity(c.id)}>{c.name}</button>)}</div>
       <button className="icon-btn" aria-label="Toggle theme" onClick={()=>setTheme(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun size={18}/>:<Moon size={18}/>}</button>
-      {user?<Link to="/account" className="user-chip"><Avatar src={user.avatar} name={user.name} size={30}/><span>{String(user.name).split(' ')[0]}</span></Link>
+      {user?<Link to="/account" className="user-chip"><Avatar src={user.avatar} name={user.name} size={30}/><span>{String(user.name).split(' ')[0]}</span><Badge tone={normalizeRole(user.role)==='driver'?'accent':'ok'}>{ROLES[normalizeRole(user.role)].icon} {roleLabel(user.role)}</Badge></Link>
       :<Link to="/account"><Button>Sign in</Button></Link>}
       <button className="icon-btn burger" aria-label="Menu" onClick={()=>setOpen(!open)}>{open?<X size={20}/>:<Menu size={20}/>}</button>
     </div>
@@ -74,7 +85,8 @@ function Footer(){
 }
 function Layout({children}){return <><Header/><main>{children}</main><Footer/><MobileTabs/></>}
 function MobileTabs(){
-  const tabs=[[ '/',HomeIcon,'Home'],['/ride',Car,'Ride'],['/history',HistoryIcon,'Trips'],['/wallet',WalletIcon,'Wallet'],['/account',User,'Account']]
+  const{user}=useApp();const driver=normalizeRole(user?.role)==='driver'
+  const tabs=[[ '/',HomeIcon,'Home'],driver?['/driver',Car,'Drive']:['/ride',Car,'Ride'],['/history',HistoryIcon,'Trips'],['/wallet',WalletIcon,'Wallet'],['/account',User,'Account']]
   return <nav className="mobile-tabs">{tabs.map(([to,Icon,l])=><NavLink key={to} to={to} className={({isActive})=>isActive?'active':''}><Icon size={20}/><span>{l}</span></NavLink>)}</nav>
 }
 

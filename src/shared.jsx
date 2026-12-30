@@ -5,6 +5,15 @@ export const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.pars
 export const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v))
 export const Ctx=React.createContext(null)
 export const useApp=()=>React.useContext(Ctx)
+/* Account role: every account is a Rider or a Driver */
+export const ROLES={
+  rider:{id:'rider',label:'Rider',icon:'🧑',tagline:'Book rides',desc:'Book rides, track your driver live, pay by Paystack, wallet or cash.',home:'/ride',cta:'Book a ride'},
+  driver:{id:'driver',label:'Driver',icon:'🚗',tagline:'Earn driving',desc:'Receive ride requests, complete KYC onboarding, track earnings and payouts.',home:'/driver',cta:'Open driver dashboard'},
+}
+export const normalizeRole=r=>r==='driver'?'driver':'rider'
+export const roleLabel=r=>ROLES[normalizeRole(r)].label
+export const savedRole=()=>normalizeRole(load('sr-role','rider'))
+export function persistRole(role){const r=normalizeRole(role);save('sr-role',r);return r}
 /* buyer-impress helpers */
 export const carbonSaved=(km,clsId)=>clsId==='bike'?+(km*0.21).toFixed(1):+(km*0.06).toFixed(1) // kg CO2 vs solo petrol car (demo estimate)
 export const pointsFor=fare=>Math.max(5,Math.round(fare/100))

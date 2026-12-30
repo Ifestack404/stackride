@@ -11,6 +11,7 @@ Complete ride-hailing demo by **IFE STACK**: Lagos ↔ Houston.
 - Fare split (1–4 riders + share), surge explanation, carbon-saved estimate, loyalty points (earn/redeem), favourite routes + one-tap rebook, driver/rider chat, SOS, shareable live-trip link (`/shared`), scheduled-ride reminders + browser notifications, saved places, trip history
 - Driver dashboard (online toggle, requests, earnings chart) and admin overview (rides, revenue, drivers)
 - Auth demo + Supabase-ready (Google + email when env vars set), profile avatar, safety/share trip, FAQ
+- **Rider / Driver accounts**: account opening asks "I am joining as" Rider or Driver before Google/email/demo sign-in; role persists locally + `profiles.role` in Supabase (run `supabase/role-schema.sql`), shows as a header/account badge, routes drivers to dashboard + KYC onboarding and riders to booking, and can be switched anytime on the Account page
 - Light/dark, mobile tab bar, installable PWA
 
 Honest labels: concept demo, sample drivers/trips/prices, no real rides dispatched.
