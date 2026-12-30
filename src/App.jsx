@@ -397,7 +397,7 @@ export default function App(){
     <Route path="/" element={<Home/>}/><Route path="/ride" element={<RidePage/>}/><Route path="/trip" element={<TripPage/>}/>
     <Route path="/history" element={<History/>}/><Route path="/wallet" element={<Wallet/>}/><Route path="/saved" element={<Saved/>}/>
     <Route path="/shared" element={<SharedTrip/>}/><Route path="/driver" element={<Driver/>}/><Route path="/admin" element={<Admin/>}/><Route path="/pricing" element={<Pricing/>}/>
-    <Route path="/safety" element={<Safety/>}/><Route path="/support" element={<Support/>}/><Route path="/account" element={<Account/>}/><Route path="/integrations" element={<Navigate to="/" replace/>}/>
+    <Route path="/safety" element={<Safety/>}/><Route path="/support" element={<Support/>}/><Route path="/account" element={<Account/>}/><Route path="/profile" element={<Account/>}/><Route path="/integrations" element={<Navigate to="/" replace/>}/>
     <Route path="*" element={<NotFound/>}/>
   </Routes></Suspense></Layout></BrowserRouter></Provider>
 }

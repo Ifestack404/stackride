@@ -12,6 +12,7 @@ Complete ride-hailing demo by **IFE STACK**: Lagos ↔ Houston.
 - Driver dashboard (online toggle, requests, earnings chart) and admin overview (rides, revenue, drivers)
 - Auth demo + Supabase-ready (Google + email when env vars set), profile avatar, safety/share trip, FAQ
 - **Rider / Driver accounts**: account opening asks "I am joining as" Rider or Driver before Google/email/demo sign-in; role persists locally + `profiles.role` in Supabase (run `supabase/role-schema.sql`), shows as a header/account badge, routes drivers to dashboard + KYC onboarding and riders to booking, and can be switched anytime on the Account page
+- **Profile management** (`/account` or `/profile`): avatar upload with square crop/preview/remove, display name, email, phone + verified badge, Rider/Driver role, bio, home/work addresses mirrored to Saved places, emergency contact, language/currency/units + notification preferences, default payment method, driver profile (car make/model/colour/plate, licence last-4 sync, KYC status), rating/trips/loyalty/wallet stats, change password, export my data (JSON), demo delete account. Syncs to Supabase `profiles` + `avatars` storage bucket (run `supabase/profile-schema.sql`); local-storage fallback keeps the demo working without it
 - Light/dark, mobile tab bar, installable PWA
 
 Honest labels: concept demo, sample drivers/trips/prices, no real rides dispatched.

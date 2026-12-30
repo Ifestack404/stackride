@@ -220,3 +220,21 @@ img{max-width:100%}
 .user-chip .badge{white-space:nowrap}
 @media(max-width:640px){.role-grid{grid-template-columns:1fr 1fr;gap:10px}.role-card{padding:13px;min-height:150px}.user-chip span{display:none}.user-chip .badge{display:inline-flex}}
 @media(max-width:380px){.role-grid{grid-template-columns:1fr}.role-card{min-height:0}}
+/* Profile management */
+.account-layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr);gap:20px;align-items:start}
+.account-main{display:flex;flex-direction:column;gap:14px;min-width:0}
+.profile-manager{display:flex;flex-direction:column;gap:16px}
+.profile-head{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+.avatar-wrap{position:relative;flex:none}
+.avatar-wrap .avatar{border:3px solid var(--accent)}
+.avatar-cam{position:absolute;right:-4px;bottom:-4px;width:36px;height:36px;border-radius:50%;border:2px solid var(--surface);background:var(--accent);color:var(--accent-text);display:grid;place-items:center;cursor:pointer}
+.profile-head-info{flex:1;min-width:220px;display:flex;flex-direction:column;gap:6px}
+.profile-head-info h2{margin:0}
+.profile-stats{grid-template-columns:repeat(4,1fr)}
+.profile-section h3{display:flex;align-items:center;gap:8px;margin-top:0}
+.profile-section h4{margin:16px 0 4px}
+.profile-grid{gap:0 16px}
+.profile-save{align-items:center;flex-wrap:wrap}
+.danger-zone{border:1px solid color-mix(in srgb,var(--danger) 45%,transparent);border-radius:16px;padding:14px;margin-top:16px}
+@media(max-width:980px){.account-layout{grid-template-columns:1fr}.profile-stats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:640px){.profile-head{gap:12px}.profile-grid{grid-template-columns:1fr}.profile-stats{grid-template-columns:repeat(2,1fr)}}

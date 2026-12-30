@@ -1,12 +1,13 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {Link,useNavigate} from 'react-router-dom'
-import {Car,Shield,Star,Share2,X,Search,ChevronRight,Check,Bell,LogOut,Tag,Heart,Headset,Siren,History as HistoryIcon,User} from 'lucide-react'
+import {Car,Shield,Star,Share2,X,Search,ChevronRight,Check,Bell,Tag,Heart,Headset,Siren,History as HistoryIcon,User} from 'lucide-react'
 import {CITIES,PLACES,CLASSES,DRIVERS,PROMOS,SEED_TRIPS,FAQS,routeStats,fareFor,money} from './data.js'
 import {Button,Badge,Card,Input,Label,Switch,Tabs,Progress,Avatar,Accordion,Dialog,Stars} from './ui.jsx'
 import {getSupabase,supabaseReady,fetchProfileRole,syncProfileRole} from './supabase.js'
 import {payWithPaystack,paystackConfigured,paystackTestMode} from './payments.js'
 import {clientConfig,smsSend,smsVerify,kycVerify,paystackSplit,registerPush,broadcastDriverLocation,watchGeolocation} from './integrations.js'
 import {useApp,load,save,carbonSaved,notify,enableNotifications,InstallButton,surgeInfo,ROLES,normalizeRole,roleLabel,savedRole,persistRole} from './shared.jsx'
+import {ProfileManager,mergeProfile} from './profile.jsx'
 export function History(){
   const{trips,city,points,favRoutes,setFavRoutes,toast}=useApp();const[filter,setFilter]=useState('all');const[q,setQ]=useState('')
   const list=trips.filter(t=>(filter==='all'||t.status===filter||(filter==='favourites'&&favRoutes.some(f=>f.fromName===t.from&&f.toName===t.to)))&&(t.from+t.to+t.driver).toLowerCase().includes(q.toLowerCase()))
@@ -75,7 +76,7 @@ export function Saved(){
   useEffect(()=>setPlaceId(PLACES.find(p=>p.city===city)?.id),[city])
   return <section className="wrap section"><h1>Saved places</h1><div className="grid2">
   <div className="stack">{saved.map((s,i)=>{const p=PLACES.find(x=>x.id===s.placeId);return <Card key={i} className="mini-row big-row">
-    <span><b>{s.label==='Home'?'🏠':s.label==='Work'?'💼':'⭐'} {s.label}</b><small>{p?p.name+' · '+p.area:s.placeId}</small></span>
+    <span><b>{s.label==='Home'?'🏠':s.label==='Work'?'💼':'⭐'} {s.label}</b><small>{p?p.name+' · '+p.area:(s.address||s.placeId)}</small></span>
     <span className="row-gap"><Link to="/ride"><Button variant="ghost">Ride there</Button></Link>
     <button aria-label="Remove saved place" onClick={()=>setSaved(x=>x.filter((_,j)=>j!==i))}><X size={16}/></button></span></Card>})}
     {!saved.length&&<Card className="empty"><Heart size={30}/><h3>No saved places</h3></Card>}</div>
@@ -194,7 +195,7 @@ export function Account(){
   const{user,setUser,toast}=useApp();const nav=useNavigate()
   const[name,setName]=useState('');const[email,setEmail]=useState('');const[pass,setPass]=useState('');const[mode,setMode]=useState('signup')
   const[role,setRole]=useState(()=>normalizeRole(user?.role||savedRole()))
-  const[profile,setProfile]=useState(()=>load('sr-profile',{name:'',phone:'',avatar:''}))
+  const[profile,setProfile]=useState(()=>mergeProfile(load('sr-profile',{})))
   useEffect(()=>{if(user?.role)setRole(normalizeRole(user.role))},[user?.role])
   const chooseRole=r=>{const next=persistRole(r);setRole(next);save('sr-pending-role',next)}
   const goHome=r=>nav(ROLES[normalizeRole(r)].home)
@@ -222,28 +223,22 @@ export function Account(){
       localStorage.removeItem('sr-pending-role');toast('Signed in as '+roleLabel(finalRole)+' ✓');goHome(finalRole)
     }}
   const switchRole=async r=>{const next=persistRole(r);setRole(next)
-    const p={...profile,role:next};setProfile(p);save('sr-profile',p)
+    const p=mergeProfile({...profile,role:next});setProfile(p);save('sr-profile',p)
     if(user)setUser({...user,role:next})
     const supabase=await getSupabase()
     if(supabase&&user?.provider==='supabase'){const{data}=await supabase.auth.getSession()
       if(data.session?.user)await syncProfileRole(supabase,data.session.user,next)}
     toast('Account type: '+roleLabel(next)+' ✓')}
-  const onAvatar=e=>{const f=e.target.files?.[0];if(!f)return;const r=new FileReader();r.onload=()=>{const p={...profile,avatar:r.result};setProfile(p);save('sr-profile',p);if(user)setUser({...user,avatar:r.result});toast('Avatar updated ✓')};r.readAsDataURL(f)}
   const activeRole=normalizeRole(user?.role||role)
-  return <section className="wrap section"><h1>Account</h1><div className="grid2">
-  {user?<Card className="account-card"><Avatar src={user.avatar||profile.avatar} name={user.name} size={84}/>
-    <h2>{user.name}</h2>
-    <p className="row-gap slim-row"><Badge tone={activeRole==='driver'?'accent':'ok'}>{ROLES[activeRole].icon} {roleLabel(activeRole)} account</Badge>
-    <span className="muted">{user.email} · {user.provider==='supabase'?'Supabase account':'Demo account'}</span></p>
+  return <section className="wrap section"><h1>{user?'My profile':'Account'}</h1><div className={user?"account-layout":"grid2"}>
+  {user?<div className="account-main">
     <RolePicker value={activeRole} onChange={switchRole} legend="Account type — switch anytime"/>
     <Link to={ROLES[activeRole].home}><Button className="big">{ROLES[activeRole].cta}</Button></Link>
     {activeRole==='driver'&&<p className="muted small">Driver onboarding: complete KYC in the <Link to="/driver#driver-kyc">driver dashboard</Link> before going online.</p>}
-    <Label>Profile photo</Label><input type="file" accept="image/*" onChange={onAvatar} aria-label="Upload avatar"/>
-    <Label>Display name</Label><Input value={profile.name} placeholder={user.name} onChange={e=>setProfile({...profile,name:e.target.value})}/>
-    <Label>Phone</Label><Input value={profile.phone} placeholder="+234…" onChange={e=>setProfile({...profile,phone:e.target.value})}/>
-    <div className="row-gap"><Button onClick={()=>{save('sr-profile',{...profile,role:activeRole});if(profile.name)setUser({...user,name:profile.name,role:activeRole});toast('Profile saved ✓')}}>Save profile</Button>
+    <ProfileManager profile={profile} setProfile={setProfile} activeRole={activeRole}
+      onSignOut={async()=>{const supabase=await getSupabase();if(supabase)await supabase.auth.signOut();setUser(null);toast('Signed out')}}/>
     <InstallButton/>
-    <Button variant="danger" onClick={async()=>{const supabase=await getSupabase();if(supabase)await supabase.auth.signOut();setUser(null);toast('Signed out')}}><LogOut size={16}/> Sign out</Button></div></Card>
+  </div>
   :<Card className="account-card"><h2>{mode==='signin'?'Welcome back':'Create your account'}</h2>
     <p className="muted">First, tell us who you are — {supabaseReady?'real accounts via Supabase.':'demo mode, add Supabase env vars for real accounts.'}</p>
     <RolePicker value={role} onChange={chooseRole}/>
