@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState,Suspense,lazy} from 'react'
-import {BrowserRouter,Routes,Route,Link,NavLink,useNavigate,useLocation} from 'react-router-dom'
+import {BrowserRouter,Routes,Route,Navigate,Link,NavLink,useNavigate,useLocation} from 'react-router-dom'
 import {Car,MapPin,Navigation,Clock,Wallet as WalletIcon,History as HistoryIcon,Shield,Star,Phone,MessageCircle,Share2,X,Menu,Sun,Moon,Home as HomeIcon,User,LayoutDashboard,BarChart3,Tag,Heart,Calendar,Search,ChevronRight,Check,Bell,LogOut,Download,CircleDollarSign,Route as RouteIcon,Headset,Siren} from 'lucide-react'
 import {CITIES,PLACES,CLASSES,DRIVERS,PROMOS,SEED_TRIPS,FAQS,routeStats,fareFor,money} from './data.js'
 import {Button,Badge,Card,Input,Label,Switch,Tabs,Progress,Avatar,Accordion,Dialog,Toasts,Stars} from './ui.jsx'
@@ -42,7 +42,7 @@ function ScrollTop(){const{pathname}=useLocation();useEffect(()=>window.scrollTo
 
 function Header(){
   const{theme,setTheme,city,setCity,user}=useApp();const[open,setOpen]=useState(false)
-  const links=[['/','Home'],['/ride','Book a ride'],['/history','Trips'],['/wallet','Wallet'],['/pricing','Pricing'],['/driver','Drive'],['/admin','Admin'],['/integrations','Integrations']]
+  const links=[['/','Home'],['/ride','Book a ride'],['/history','Trips'],['/wallet','Wallet'],['/pricing','Pricing'],['/driver','Drive'],['/admin','Admin']]
   return <header className="header"><div className="wrap header-in">
     <Link to="/" className="logo"><span className="logo-mark">S</span>Stack<b>Ride</b></Link>
     <nav className="nav">{links.map(([to,l])=><NavLink key={to} to={to} className={({isActive})=>isActive?'active':''}>{l}</NavLink>)}</nav>
@@ -54,7 +54,7 @@ function Header(){
       <button className="icon-btn burger" aria-label="Menu" onClick={()=>setOpen(!open)}>{open?<X size={20}/>:<Menu size={20}/>}</button>
     </div>
   </div>
-  {open&&<nav className="mobile-nav">{links.map(([to,l])=><NavLink key={to} to={to} onClick={()=>setOpen(false)}>{l}</NavLink>)}<NavLink to="/saved" onClick={()=>setOpen(false)}>Saved places</NavLink><NavLink to="/safety" onClick={()=>setOpen(false)}>Safety</NavLink><NavLink to="/support" onClick={()=>setOpen(false)}>Support</NavLink><NavLink to="/integrations" onClick={()=>setOpen(false)}>Integrations</NavLink><NavLink to="/account" onClick={()=>setOpen(false)}>Account</NavLink></nav>}
+  {open&&<nav className="mobile-nav">{links.map(([to,l])=><NavLink key={to} to={to} onClick={()=>setOpen(false)}>{l}</NavLink>)}<NavLink to="/saved" onClick={()=>setOpen(false)}>Saved places</NavLink><NavLink to="/safety" onClick={()=>setOpen(false)}>Safety</NavLink><NavLink to="/support" onClick={()=>setOpen(false)}>Support</NavLink><NavLink to="/account" onClick={()=>setOpen(false)}>Account</NavLink></nav>}
   </header>
 }
 function Footer(){
@@ -65,7 +65,7 @@ function Footer(){
       <Badge tone="accent">Concept demo by IFE STACK</Badge></div>
       <div><h4>Ride</h4><Link to="/ride">Book a ride</Link><Link to="/pricing">Pricing</Link><Link to="/saved">Saved places</Link><Link to="/history">Trip history</Link></div>
       <div><h4>Drive</h4><Link to="/driver">Driver dashboard</Link><Link to="/admin">Admin overview</Link><Link to="/wallet">Wallet</Link></div>
-      <div><h4>Trust</h4><Link to="/safety">Safety</Link><Link to="/support">Support & FAQ</Link><Link to="/account">Account</Link><Link to="/integrations">Integrations status</Link></div>
+      <div><h4>Trust</h4><Link to="/safety">Safety</Link><Link to="/support">Support & FAQ</Link><Link to="/account">Account</Link></div>
       <div><h4>Want an app like this?</h4><p>IFE STACK builds MVPs, web apps and automations.</p><a className="btn btn-primary" href="https://ifeoluwaportfolio-ten.vercel.app/contact" target="_blank" rel="noreferrer">Hire IFE STACK</a>
       <a className="btn btn-ghost" href="https://wa.me/2348055246808" target="_blank" rel="noreferrer">WhatsApp</a><InstallButton/></div>
     </div>
@@ -376,7 +376,7 @@ function TripPage(){
 }
 
 const lazyPage=n=>lazy(()=>import('./pages.jsx').then(m=>({default:m[n]})))
-const History=lazyPage('History'),Wallet=lazyPage('Wallet'),Saved=lazyPage('Saved'),Driver=lazyPage('Driver'),Admin=lazyPage('Admin'),Pricing=lazyPage('Pricing'),Safety=lazyPage('Safety'),Support=lazyPage('Support'),Account=lazyPage('Account'),SharedTrip=lazyPage('SharedTrip'),Integrations=lazyPage('Integrations'),NotFound=lazyPage('NotFound')
+const History=lazyPage('History'),Wallet=lazyPage('Wallet'),Saved=lazyPage('Saved'),Driver=lazyPage('Driver'),Admin=lazyPage('Admin'),Pricing=lazyPage('Pricing'),Safety=lazyPage('Safety'),Support=lazyPage('Support'),Account=lazyPage('Account'),SharedTrip=lazyPage('SharedTrip'),NotFound=lazyPage('NotFound')
 const PageFallback=()=><section className="wrap section" aria-busy="true"><div className="skeleton" style={{height:34,maxWidth:320,marginBottom:16}}/><div className="skeleton" style={{height:220}}/></section>
 export default function App(){
   useEffect(()=>{window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.__srInstall=e;window.dispatchEvent(new Event('sr-install-ready'))})
@@ -385,7 +385,7 @@ export default function App(){
     <Route path="/" element={<Home/>}/><Route path="/ride" element={<RidePage/>}/><Route path="/trip" element={<TripPage/>}/>
     <Route path="/history" element={<History/>}/><Route path="/wallet" element={<Wallet/>}/><Route path="/saved" element={<Saved/>}/>
     <Route path="/shared" element={<SharedTrip/>}/><Route path="/driver" element={<Driver/>}/><Route path="/admin" element={<Admin/>}/><Route path="/pricing" element={<Pricing/>}/>
-    <Route path="/safety" element={<Safety/>}/><Route path="/support" element={<Support/>}/><Route path="/account" element={<Account/>}/><Route path="/integrations" element={<Integrations/>}/>
+    <Route path="/safety" element={<Safety/>}/><Route path="/support" element={<Support/>}/><Route path="/account" element={<Account/>}/><Route path="/integrations" element={<Navigate to="/" replace/>}/>
     <Route path="*" element={<NotFound/>}/>
   </Routes></Suspense></Layout></BrowserRouter></Provider>
 }

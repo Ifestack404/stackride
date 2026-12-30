@@ -5,7 +5,7 @@ import {CITIES,PLACES,CLASSES,DRIVERS,PROMOS,SEED_TRIPS,FAQS,routeStats,fareFor,
 import {Button,Badge,Card,Input,Label,Switch,Tabs,Progress,Avatar,Accordion,Dialog,Stars} from './ui.jsx'
 import {getSupabase,supabaseReady} from './supabase.js'
 import {payWithPaystack,paystackConfigured,paystackTestMode} from './payments.js'
-import {clientConfig,smsSend,smsVerify,kycVerify,paystackSplit,registerPush,broadcastDriverLocation,watchGeolocation,fetchIntegrationStatus} from './integrations.js'
+import {clientConfig,smsSend,smsVerify,kycVerify,paystackSplit,registerPush,broadcastDriverLocation,watchGeolocation} from './integrations.js'
 import {useApp,carbonSaved,notify,enableNotifications,InstallButton,surgeInfo} from './shared.jsx'
 export function History(){
   const{trips,city,points,favRoutes,setFavRoutes,toast}=useApp();const[filter,setFilter]=useState('all');const[q,setQ]=useState('')
@@ -232,36 +232,6 @@ export function SharedTrip(){
   <Link to="/ride"><Button>Book your own ride</Button></Link></Card></section>
 }
 
-/* ---------- Real-launch integrations UI ---------- */
-export function Integrations(){
-  const[server,setServer]=useState(null)
-  useEffect(()=>{fetchIntegrationStatus().then(j=>setServer(j.server||{}))},[])
-  const rows=[
-    ['🗺️ Google Maps / Mapbox','Places autocomplete + Directions with live traffic (server proxy)',
-      clientConfig.googleMaps||clientConfig.mapbox||server?.googleMaps||server?.mapbox,'OpenStreetMap + Nominatim + OSRM (free, active now)','VITE_GOOGLE_MAPS_API_KEY + GOOGLE_MAPS_SERVER_KEY, or VITE_MAPBOX_TOKEN + MAPBOX_TOKEN'],
-    ['📱 Termii / Twilio SMS OTP','Phone verification codes for riders & drivers',
-      server?.termii||server?.twilio,'Demo OTP code shown in-app (labelled)','TERMII_API_KEY + TERMII_SENDER_ID, or TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN + TWILIO_VERIFY_SERVICE_SID'],
-    ['🔔 Firebase Cloud Messaging','Real push: driver arriving, receipts, promos',
-      clientConfig.firebase,'Local browser notifications','VITE_FIREBASE_API_KEY / AUTH_DOMAIN / PROJECT_ID / MESSAGING_SENDER_ID / APP_ID / VAPID_KEY'],
-    ['📡 Supabase Realtime GPS','Live driver position streamed to rider map',
-      clientConfig.supabase,'Simulated driver movement','VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY, run supabase/real-launch-schema.sql'],
-    ['📧 Resend / SendGrid','Email receipts after every trip',
-      server?.resend||server?.sendgrid,'In-app receipt + history','RESEND_API_KEY or SENDGRID_API_KEY (+ EMAIL_FROM)'],
-    ['🪪 VerifyMe / Smile ID KYC','Driver NIN / licence / BVN verification',
-      server?.verifyme||server?.smileId,'Demo pending-review status','VERIFYME_API_KEY, or SMILE_PARTNER_ID + SMILE_API_KEY'],
-    ['💳 Paystack split & payouts','Driver subaccounts, fare split, bank payouts',
-      server?.paystack,'Demo payout queue (no money moves)','PAYSTACK_SECRET_KEY (sk_test_ first) + VITE_PAYSTACK_PUBLIC_KEY'],
-  ]
-  return <section className="wrap section"><h1>Integrations</h1>
-  <p className="muted">Real-launch APIs are wired in and env-gated: add keys in Vercel and each one switches on — without keys the free/demo fallback keeps the app fully working. Key values are never shown here.</p>
-  <div className="stack">{rows.map(([t,d,on,fallback,vars])=><Card key={t} className="mini-row big-row">
-    <span><b>{t}</b><small>{d}</small><small>{on?'Live provider active':'Fallback: '+fallback}</small><small>Env: {vars}</small></span>
-    <Badge tone={on?'ok':'warn'}>{server===null?'Checking…':on?'Configured ✓':'Not configured'}</Badge></Card>)}</div>
-  <Card className="section"><h3>How to switch one on</h3>
-  <p className="muted">Vercel → stackride → Settings → Environment Variables (Production) → add the vars above → Redeploy. Secrets (server keys) never go in chat or client code. Full per-provider setup is in the repo README.</p>
-  <div className="row-gap"><Link to="/account"><Button variant="ghost">Test phone OTP</Button></Link>
-  <Link to="/driver"><Button variant="ghost">Driver KYC & payout</Button></Link></div></Card></section>
-}
 function PhoneOtp(){
   const{toast,user,setUser}=useApp();const[phone,setPhone]=useState(load('sr-phone',''))
   const[code,setCode]=useState('');const[pinId,setPinId]=useState(null);const[demoCode,setDemoCode]=useState(null)
@@ -339,7 +309,7 @@ function DriverExtras(){
     {payouts.map((x,i)=><div key={i} className="mini-row"><span><b>{money(x.amount,'lagos')}</b><small>{x.reference} · {x.at}{x.testMode?' · test mode':''}</small></span><Badge tone="warn">{x.status}</Badge></div>)}</Card>
   <Card><h3>🔀 Fare split setup</h3>
     <p className="muted">Driver subaccounts + percentage splits are ready in <code>api/paystack-split.js</code> (create-subaccount / create-split). Platform keeps its commission, driver share settles to their bank automatically once live compliance is approved.</p>
-    <Link to="/integrations"><Button variant="ghost">Integration status</Button></Link></Card>
+</Card>
   </div>
 }
 
