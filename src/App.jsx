@@ -387,18 +387,108 @@ function TripPage(){
   </div></div></section>
 }
 
-const lazyPage=n=>lazy(()=>import('./pages.jsx').then(m=>({default:m[n]})))
+/* ---------- Lazy pages: stale-chunk proof ----------
+   After a deploy, an already-open tab (or the SW shell) can reference the
+   previous hashed pages chunk. That request 404s / returns HTML, the dynamic
+   import throws, and without a boundary React unmounts everything -> black
+   screen until a manual reload. Defences: retry once, auto-reload once on a
+   chunk error, ErrorBoundary fallback, hover/touch preload. */
+const CHUNK_RE=/dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk|Failed to fetch|MIME type/i
+const isChunkError=e=>CHUNK_RE.test(String(e&&e.message||e||''))
+function autoReloadOnce(){
+  try{const last=+sessionStorage.getItem('sr-chunk-reload')||0
+    if(Date.now()-last<60000)return false
+    sessionStorage.setItem('sr-chunk-reload',String(Date.now()))}catch(e){}
+  window.location.reload();return true
+}
+let pagesPromise=null
+function loadPages(){
+  if(!pagesPromise)pagesPromise=import('./pages.jsx').catch(err=>{pagesPromise=null;throw err})
+  return pagesPromise
+}
+const preloadPages=()=>{loadPages().catch(()=>{})} // warm the chunk on hover/touch
+const lazyPage=n=>lazy(async()=>{
+  try{const m=await loadPages();return{default:m[n]}}
+  catch(err){
+    await new Promise(r=>setTimeout(r,600)) // one retry for a flaky network
+    try{const m=await loadPages();return{default:m[n]}}
+    catch(err2){if(isChunkError(err2))autoReloadOnce();throw err2}
+  }
+})
 const History=lazyPage('History'),Wallet=lazyPage('Wallet'),Saved=lazyPage('Saved'),Driver=lazyPage('Driver'),Admin=lazyPage('Admin'),Pricing=lazyPage('Pricing'),Safety=lazyPage('Safety'),Support=lazyPage('Support'),Account=lazyPage('Account'),SharedTrip=lazyPage('SharedTrip'),NotFound=lazyPage('NotFound')
-const PageFallback=()=><section className="wrap section" aria-busy="true"><div className="skeleton" style={{height:34,maxWidth:320,marginBottom:16}}/><div className="skeleton" style={{height:220}}/></section>
+const PageFallback=()=><section className="wrap section page-fallback" aria-busy="true" role="status">
+  <div className="loading-row"><span className="spinner" aria-hidden="true"/><b>Loading page…</b></div>
+  <div className="skeleton" style={{height:34,maxWidth:320,marginBottom:16}}/>
+  <div className="skeleton" style={{height:220}}/></section>
+class ErrorBoundary extends React.Component{
+  constructor(props){super(props);this.state={error:null,reloading:false}}
+  static getDerivedStateFromError(error){return{error}}
+  componentDidCatch(error){
+    if(isChunkError(error)&&autoReloadOnce())this.setState({reloading:true})
+  }
+  render(){
+    if(!this.state.error)return this.props.children
+    return <section className="wrap section"><Card className="error-card" role="alert">
+      <h2>{this.state.reloading?'Updating to the latest version…':'This page no load'}</h2>
+      <p className="muted">{this.state.reloading
+        ?'A new version of StackRide just deployed. Refreshing automatically — one second.'
+        :'Something went wrong loading this page. A reload usually fixes it, especially right after an update.'}</p>
+      <div className="row-gap">
+        <Button onClick={()=>window.location.reload()}>Reload page</Button>
+        <a className="btn btn-ghost" href="/">Go home</a>
+      </div></Card></section>
+  }
+}
+function RouteBoundary({children}){
+  const{pathname}=useLocation() // key resets the boundary on navigation
+  return <ErrorBoundary key={pathname}>{children}</ErrorBoundary>
+}
 export default function App(){
+  const[updateReady,setUpdateReady]=useState(false)
+  const waitingRef=useRef(null)
   useEffect(()=>{window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.__srInstall=e;window.dispatchEvent(new Event('sr-install-ready'))})
-    if('serviceWorker' in navigator){const reg=()=>navigator.serviceWorker.register('/sw.js').catch(()=>{});window.requestIdleCallback?requestIdleCallback(reg,{timeout:3000}):setTimeout(reg,1200)}},[])
-  return <Provider><BrowserRouter><ScrollTop/><Layout><Suspense fallback={<PageFallback/>}><Routes>
+    // Vite fires this when a preloaded chunk is gone after a deploy.
+    const onPreloadError=e=>{e.preventDefault();autoReloadOnce()}
+    window.addEventListener('vite:preloadError',onPreloadError)
+    // Preload the lazy pages chunk when a nav link is hovered/touched/focused.
+    const LAZY=['/history','/wallet','/saved','/driver','/admin','/pricing','/safety','/support','/account','/profile','/shared']
+    const warm=e=>{const a=e.target.closest&&e.target.closest('a[href^="/"]')
+      if(a&&LAZY.some(r=>a.getAttribute('href')===r||a.getAttribute('href').startsWith(r+'?')))preloadPages()}
+    document.addEventListener('pointerover',warm,{passive:true})
+    document.addEventListener('touchstart',warm,{passive:true})
+    document.addEventListener('focusin',warm)
+    let reg=null
+    if('serviceWorker' in navigator){
+      const register=()=>navigator.serviceWorker.register('/sw.js').then(r=>{
+        reg=r
+        if(r.waiting&&navigator.serviceWorker.controller){waitingRef.current=r.waiting;setUpdateReady(true)}
+        r.addEventListener('updatefound',()=>{const w=r.installing;if(!w)return
+          w.addEventListener('statechange',()=>{
+            if(w.state==='installed'&&navigator.serviceWorker.controller){waitingRef.current=w;setUpdateReady(true)}})})
+      }).catch(()=>{})
+      window.requestIdleCallback?requestIdleCallback(register,{timeout:3000}):setTimeout(register,1200)
+    }
+    const checkUpdate=()=>{if(document.visibilityState==='visible'&&reg)reg.update().catch(()=>{})}
+    document.addEventListener('visibilitychange',checkUpdate)
+    return ()=>{window.removeEventListener('vite:preloadError',onPreloadError)
+      document.removeEventListener('pointerover',warm);document.removeEventListener('touchstart',warm)
+      document.removeEventListener('focusin',warm);document.removeEventListener('visibilitychange',checkUpdate)}},[])
+  const applyUpdate=()=>{
+    const w=waitingRef.current
+    if(w){let done=false;const go=()=>{if(!done){done=true;window.location.reload()}}
+      navigator.serviceWorker.addEventListener('controllerchange',go,{once:true})
+      w.postMessage({type:'SKIP_WAITING'});setTimeout(go,1200)}
+    else window.location.reload()
+  }
+  return <Provider><BrowserRouter><ScrollTop/><Layout><RouteBoundary><Suspense fallback={<PageFallback/>}><Routes>
     <Route path="/" element={<Home/>}/><Route path="/ride" element={<RidePage/>}/><Route path="/trip" element={<TripPage/>}/>
     <Route path="/history" element={<History/>}/><Route path="/wallet" element={<Wallet/>}/><Route path="/saved" element={<Saved/>}/>
     <Route path="/shared" element={<SharedTrip/>}/><Route path="/driver" element={<Driver/>}/><Route path="/admin" element={<Admin/>}/><Route path="/pricing" element={<Pricing/>}/>
     <Route path="/safety" element={<Safety/>}/><Route path="/support" element={<Support/>}/><Route path="/account" element={<Account/>}/><Route path="/profile" element={<Account/>}/><Route path="/integrations" element={<Navigate to="/" replace/>}/>
     <Route path="*" element={<NotFound/>}/>
-  </Routes></Suspense></Layout></BrowserRouter></Provider>
+  </Routes></Suspense></RouteBoundary></Layout>
+  {updateReady&&<div className="update-banner" role="status"><span>🚀 New StackRide version available</span>
+    <Button onClick={applyUpdate}>Refresh</Button>
+    <button className="icon-btn" aria-label="Dismiss update" onClick={()=>setUpdateReady(false)}><X size={16}/></button></div>}
+  </BrowserRouter></Provider>
 }
-
