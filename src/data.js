@@ -59,8 +59,8 @@ export const SEED_TRIPS = [
 ]
 export const FAQS = [
   ['How does StackRide pricing work?','Fare = base + distance + time for your car class, shown upfront before you confirm. Surge is labelled clearly when demand is high. Demo prices are illustrative.'],
-  ['Can I pay by bank transfer?','Yes — wallet top-up and ride payment support card, bank transfer, USSD and cash in the full build via Paystack. This concept demo simulates payment.'],
-  ['How do I share my trip?','During a live trip, tap Share trip to copy a tracking link for family or friends. Trusted contacts can also receive automatic trip updates.'],
+  ['Can I pay by bank transfer?','Yes — Paystack checkout supports card, bank transfer, USSD, bank, QR and mobile money for ride fares and wallet top-ups, verified server-side. Test mode moves no real money; cash and wallet also work.'],
+  ['How do I share my trip?','During a live trip, tap Share trip for a tracking link family can open without an account. You can also chat with your driver, split the fare, and use SOS in the trip screen.'],
   ['Can I schedule a ride?','Yes. Pick Schedule in the booking panel, choose date and time, and your driver is matched ahead of pickup.'],
   ['How do drivers get paid?','Drivers see earnings, trips and payouts in the driver dashboard. Payouts go to their bank account on a weekly cycle in the full build.'],
   ['Is StackRide a real service?','StackRide is a concept demo by IFE STACK showing a complete ride-hailing product. Drivers, trips and prices are sample data — no real rides are dispatched.'],
