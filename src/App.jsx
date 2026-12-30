@@ -33,6 +33,20 @@ function Provider({children}){
 
 function ScrollTop(){const{pathname}=useLocation();useEffect(()=>window.scrollTo(0,0),[pathname]);return null}
 
+const isStandalone=()=>window.matchMedia?.('(display-mode: standalone)').matches||window.navigator.standalone===true
+const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+function InstallButton({className=''}){
+  const{toast}=useApp();const[ready,setReady]=useState(!!window.__srInstall);const[done,setDone]=useState(isStandalone())
+  useEffect(()=>{const on=()=>setReady(true);const off=()=>{setDone(true);toast('StackRide installed ✓')}
+    window.addEventListener('sr-install-ready',on);window.addEventListener('appinstalled',off)
+    return ()=>{window.removeEventListener('sr-install-ready',on);window.removeEventListener('appinstalled',off)}},[])
+  if(done)return <Badge tone="ok">✓ App installed</Badge>
+  const install=async()=>{const p=window.__srInstall
+    if(p){p.prompt();const r=await p.userChoice;if(r.outcome==='accepted'){window.__srInstall=null;setDone(true)}}
+    else if(isIOS())toast('iPhone: tap Share ⎙ then “Add to Home Screen”')
+    else toast('Browser menu → Install app / Add to Home Screen')}
+  return <Button variant="ghost" className={className} onClick={install}><Download size={16}/> {ready?'Install StackRide app':'Install app'}</Button>
+}
 function Header(){
   const{theme,setTheme,city,setCity,user}=useApp();const[open,setOpen]=useState(false)
   const links=[['/','Home'],['/ride','Book a ride'],['/history','Trips'],['/wallet','Wallet'],['/pricing','Pricing'],['/driver','Drive'],['/admin','Admin']]
@@ -60,7 +74,7 @@ function Footer(){
       <div><h4>Drive</h4><Link to="/driver">Driver dashboard</Link><Link to="/admin">Admin overview</Link><Link to="/wallet">Wallet</Link></div>
       <div><h4>Trust</h4><Link to="/safety">Safety</Link><Link to="/support">Support & FAQ</Link><Link to="/account">Account</Link></div>
       <div><h4>Want an app like this?</h4><p>IFE STACK builds MVPs, web apps and automations.</p><a className="btn btn-primary" href="https://ifeoluwaportfolio-ten.vercel.app/contact" target="_blank" rel="noreferrer">Hire IFE STACK</a>
-      <a className="btn btn-ghost" href="https://wa.me/2348055246808" target="_blank" rel="noreferrer">WhatsApp</a></div>
+      <a className="btn btn-ghost" href="https://wa.me/2348055246808" target="_blank" rel="noreferrer">WhatsApp</a><InstallButton/></div>
     </div>
     <div className="footer-base">© 2026 StackRide · Concept demo · Map © OpenStreetMap contributors</div>
   </div></footer>
@@ -403,7 +417,6 @@ function Account(){
     const fn=mode==='signin'?supabase.auth.signInWithPassword({email,password:pass}):supabase.auth.signUp({email,password:pass})
     const{error}=await fn;if(error)toast(error.message);else toast(mode==='signin'?'Signed in ✓':'Account created — check email to confirm')}
   const onAvatar=e=>{const f=e.target.files?.[0];if(!f)return;const r=new FileReader();r.onload=()=>{const p={...profile,avatar:r.result};setProfile(p);save('sr-profile',p);if(user)setUser({...user,avatar:r.result});toast('Avatar updated ✓')};r.readAsDataURL(f)}
-  const install=async()=>{if(window.__srInstall){window.__srInstall.prompt()}else toast('Use browser menu → Add to Home Screen to install StackRide')}
   return <section className="wrap section"><h1>Account</h1><div className="grid2">
   {user?<Card className="account-card"><Avatar src={user.avatar||profile.avatar} name={user.name} size={84}/>
     <h2>{user.name}</h2><p className="muted">{user.email} · {user.provider==='supabase'?'Supabase account':'Demo account'}</p>
@@ -411,7 +424,7 @@ function Account(){
     <Label>Display name</Label><Input value={profile.name} placeholder={user.name} onChange={e=>setProfile({...profile,name:e.target.value})}/>
     <Label>Phone</Label><Input value={profile.phone} placeholder="+234…" onChange={e=>setProfile({...profile,phone:e.target.value})}/>
     <div className="row-gap"><Button onClick={()=>{save('sr-profile',profile);if(profile.name)setUser({...user,name:profile.name});toast('Profile saved ✓')}}>Save profile</Button>
-    <Button variant="ghost" onClick={install}><Download size={16}/> Install app</Button>
+    <InstallButton/>
     <Button variant="danger" onClick={async()=>{if(supabase)await supabase.auth.signOut();setUser(null);toast('Signed out')}}><LogOut size={16}/> Sign out</Button></div></Card>
   :<Card className="account-card"><h2>{mode==='signin'?'Welcome back':'Create account'}</h2>
     <p className="muted">{supabaseReady?'Real accounts via Supabase.':'Demo mode — add Supabase env vars for real accounts (schema in repo).'}</p>
@@ -426,14 +439,18 @@ function Account(){
   <div className="stack">
     <Card><h3>Quick links</h3>{[['/history','Trip history'],['/wallet','Wallet & promos'],['/saved','Saved places'],['/safety','Safety centre'],['/support','Support']].map(([to,l])=>
     <Link key={to} to={to} className="mini-row link-row"><span>{l}</span><ChevronRight size={16}/></Link>)}</Card>
-    <Card><h3>Install StackRide</h3><p className="muted">Installable PWA — add to home screen for app-like booking, offline shell and full-screen map.</p>
-    <Button variant="ghost" onClick={install}><Download size={16}/> Install app</Button></Card>
+    <Card><h3>Install StackRide</h3><p className="muted">Installable web app — full-screen booking, offline shell, Book/History home-screen shortcuts.</p>
+    <InstallButton/>
+    <ol className="install-steps">
+      <li><b>Android / desktop Chrome:</b> tap Install above, or browser menu → Install app.</li>
+      <li><b>iPhone / iPad Safari:</b> tap Share ⎙ → Add to Home Screen → Add.</li>
+    </ol></Card>
   </div></div></section>
 }
 function NotFound(){return <section className="wrap section empty"><h1>404 — wrong turn</h1><p className="muted">This page is not on the route.</p><Link to="/"><Button>Back home</Button></Link></section>}
 
 export default function App(){
-  useEffect(()=>{window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.__srInstall=e})
+  useEffect(()=>{window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.__srInstall=e;window.dispatchEvent(new Event('sr-install-ready'))})
     if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})},[])
   return <Provider><BrowserRouter><ScrollTop/><Layout><Routes>
     <Route path="/" element={<Home/>}/><Route path="/ride" element={<RidePage/>}/><Route path="/trip" element={<TripPage/>}/>

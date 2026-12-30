@@ -133,3 +133,18 @@ th,td{text-align:left;padding:11px 10px;border-bottom:1px solid var(--border)}th
 .mobile-tabs a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--muted);font-size:.72rem;font-weight:700;padding:6px 0;border-radius:12px}
 .mobile-tabs a.active{color:var(--text);background:var(--surface2)}body{padding-bottom:64px}.toasts{bottom:86px}
 .map-box{height:340px!important}.section{padding:32px 16px}}
+
+/* PWA / mobile app polish */
+html{-webkit-tap-highlight-color:transparent}
+body{overscroll-behavior-y:none}
+.header{padding-top:env(safe-area-inset-top)}
+.footer{padding-bottom:env(safe-area-inset-bottom)}
+.install-steps{margin:14px 0 0;padding-left:20px;color:var(--muted);line-height:1.65;font-size:.92rem}
+@media(max-width:640px){
+  .mobile-tabs{padding:8px 6px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -8px 28px rgba(0,0,0,.18)}
+  .mobile-tabs a{min-height:52px;justify-content:center;position:relative}
+  .mobile-tabs a.active{color:var(--accent-text);background:var(--accent)}
+  body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+  .toasts{bottom:calc(92px + env(safe-area-inset-bottom))}
+}
+@media(display-mode:standalone){.header{padding-top:env(safe-area-inset-top)}}

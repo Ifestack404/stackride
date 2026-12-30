@@ -1,1 +1,77 @@
-{"background_color":"#0b0e13","display":"standalone","icons":[{"purpose":"any maskable","sizes":"any","src":"/icon.svg","type":"image/svg+xml"}],"name":"StackRide — IFE STACK Concept","short_name":"StackRide","start_url":"/","theme_color":"#0b0e13"}
+{
+  "name": "StackRide \u2014 Ride Lagos \u2194 Houston",
+  "short_name": "StackRide",
+  "description": "Book rides in Lagos and Houston with live map tracking, fare estimates and driver matching. Concept demo by IFE STACK.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0e13",
+  "theme_color": "#0b0e13",
+  "lang": "en",
+  "categories": [
+    "travel",
+    "navigation"
+  ],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Book a ride",
+      "short_name": "Book",
+      "description": "Book a StackRide trip",
+      "url": "/ride",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Trip history",
+      "short_name": "History",
+      "description": "See past StackRide trips",
+      "url": "/history",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}
