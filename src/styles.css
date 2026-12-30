@@ -167,3 +167,41 @@ body{overscroll-behavior-y:none}
 .chat-msg.rider{background:var(--accent);color:var(--accent-text);align-self:flex-end;border-bottom-right-radius:5px}
 .history-stats{margin-bottom:18px}
 .btn:disabled{opacity:.6;cursor:wait}
+
+/* Performance + responsiveness pass */
+html,body{overflow-x:clip;max-width:100%}
+img{max-width:100%}
+.map-skeleton{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-weight:700;border-radius:22px}
+.skeleton{background-size:200% 100%}
+@keyframes pulse{0%{background-position:120% 0}100%{background-position:-80% 0}}
+.class-card img{aspect-ratio:16/9;height:auto}
+.avatar{object-fit:cover;flex:none}
+@media(max-width:640px){
+  .wrap{padding:0 16px}
+  .header-in{gap:8px;height:60px}
+  .logo{font-size:1.08rem}.logo-mark{width:30px;height:30px}
+  .city-toggle button{padding:7px 8px;min-height:36px}
+  .icon-btn{width:44px;height:44px;flex:none}
+  .header-actions{gap:6px}.header-actions .btn{padding:10px 12px;min-height:44px}
+  .hero{padding:34px 0 18px}.hero h1{font-size:clamp(2.3rem,11vw,3rem)}
+  .hero-cta .btn.big{flex:1;min-height:52px}
+  .booking{padding:16px}
+  .search-row{min-height:52px}.search-row .input{font-size:16px} /* no iOS zoom */
+  .input,select.input{font-size:16px;min-height:48px}
+  .class-row{min-height:64px;padding:12px}
+  .btn{min-height:44px}
+  .tabs button{min-height:44px;padding:8px 4px;font-size:.88rem}
+  .toolbar .tabs{min-width:0;width:100%}
+  .search-row.slim{min-width:0;width:100%}
+  .map-box{height:min(52vh,340px)!important}
+  .ride-grid{gap:16px}
+  .footer-grid{grid-template-columns:1fr}
+  .stage-bar{font-size:.78rem}
+  .mini-row{flex-wrap:wrap}
+  .dialog{padding:16px}
+}
+@media(max-width:380px){
+  .city-toggle{display:none}
+  .hero-stats{grid-template-columns:1fr 1fr}
+}
+@media(prefers-reduced-motion:reduce){.skeleton{animation:none}.progress i{transition:none}}

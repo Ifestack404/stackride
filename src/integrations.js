@@ -1,6 +1,6 @@
 // Real-launch integrations, env-gated with graceful fallback.
 // Client-safe VITE_ vars only here; every secret lives in api/* server env.
-import { supabase } from './supabase.js'
+import { getSupabase } from './supabase.js'
 
 const env = import.meta.env
 export const clientConfig = {
@@ -70,6 +70,7 @@ export async function registerPush() {
   const token = await messaging.getToken({ vapidKey: env.VITE_FIREBASE_VAPID_KEY, serviceWorkerRegistration: reg })
   if (!token) return { configured: true, message: 'No push token issued — check VAPID key.' }
   localStorage.setItem('sr-push-token', token)
+  const supabase = await getSupabase()
   if (supabase) {
     try { const { data } = await supabase.auth.getUser()
       if (data?.user) await supabase.from('push_tokens').upsert(
@@ -83,6 +84,7 @@ export async function registerPush() {
 // Driver side: broadcast position (real geolocation if granted, else caller
 // passes simulated coords). Rider side: subscribe to driver_locations.
 export async function broadcastDriverLocation({ driverKey, lat, lng, heading = null, status = 'online' }) {
+  const supabase = await getSupabase()
   if (!supabase) return false
   try {
     const { data } = await supabase.auth.getUser()
@@ -93,12 +95,16 @@ export async function broadcastDriverLocation({ driverKey, lat, lng, heading = n
   } catch { return false }
 }
 export function subscribeDriverLocation(driverKey, onPos) {
-  if (!supabase) return () => {}
-  const channel = supabase.channel('driver-loc-' + driverKey)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'driver_locations',
-      filter: `driver_key=eq.${driverKey}` }, payload => { if (payload.new) onPos(payload.new) })
-    .subscribe()
-  return () => { supabase.removeChannel(channel) }
+  let channel = null, client = null, dead = false
+  getSupabase().then(supabase => {
+    if (!supabase || dead) return
+    client = supabase
+    channel = supabase.channel('driver-loc-' + driverKey)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'driver_locations',
+        filter: `driver_key=eq.${driverKey}` }, payload => { if (payload.new) onPos(payload.new) })
+      .subscribe()
+  })
+  return () => { dead = true; if (client && channel) client.removeChannel(channel) }
 }
 export function watchGeolocation(onPos, onErr) {
   if (!navigator.geolocation) { onErr && onErr(new Error('Geolocation not supported')); return () => {} }

@@ -29,12 +29,12 @@ export const PLACES = [
   {id:'midtown',city:'houston',name:'Midtown Houston',area:'Bagby St',lat:29.7420,lng:-95.3800,icon:'🌆'},
 ]
 export const CLASSES = [
-  {id:'bike',name:'StackBike',desc:'Fastest through traffic',seats:1,eta:2,base:400,perKm:180,perMin:25,icon:'🏍️',img:'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?w=800&q=80'},
-  {id:'economy',name:'Economy',desc:'Everyday rides, great value',seats:4,eta:4,base:800,perKm:320,perMin:45,icon:'🚗',img:'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?w=800&q=80'},
-  {id:'comfort',name:'Comfort',desc:'Newer cars, extra legroom',seats:4,eta:6,base:1400,perKm:520,perMin:70,icon:'🚙',img:'https://images.unsplash.com/photo-1502877338535-766e1452684a?w=800&q=80'},
-  {id:'xl',name:'StackXL',desc:'Groups up to 6 riders',seats:6,eta:8,base:2000,perKm:720,perMin:95,icon:'🚐',img:'https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?w=800&q=80'},
+  {id:'bike',name:'StackBike',desc:'Fastest through traffic',seats:1,eta:2,base:400,perKm:180,perMin:25,icon:'🏍️',img:'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?w=600&q=70&auto=format&fit=crop'},
+  {id:'economy',name:'Economy',desc:'Everyday rides, great value',seats:4,eta:4,base:800,perKm:320,perMin:45,icon:'🚗',img:'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?w=600&q=70&auto=format&fit=crop'},
+  {id:'comfort',name:'Comfort',desc:'Newer cars, extra legroom',seats:4,eta:6,base:1400,perKm:520,perMin:70,icon:'🚙',img:'https://images.unsplash.com/photo-1502877338535-766e1452684a?w=600&q=70&auto=format&fit=crop'},
+  {id:'xl',name:'StackXL',desc:'Groups up to 6 riders',seats:6,eta:8,base:2000,perKm:720,perMin:95,icon:'🚐',img:'https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?w=600&q=70&auto=format&fit=crop'},
 ]
-const img = id => `https://images.unsplash.com/${id}?w=400&q=80`
+const img = id => `https://images.unsplash.com/${id}?w=160&q=70&auto=format&fit=crop`
 export const DRIVERS = [
   {id:1,name:'Tunde Adebayo',rating:4.92,trips:2841,car:'Toyota Corolla',color:'Silver',plate:'LSD-482-KJ',photo:img('photo-1506794778202-cad84cf45f1d'),city:'lagos',classes:['economy','comfort'],online:true},
   {id:2,name:'Chiamaka Okafor',rating:4.97,trips:1930,car:'Honda Accord',color:'Black',plate:'APP-731-GE',photo:img('photo-1531123897727-8f129e1688ce'),city:'lagos',classes:['comfort','xl'],online:true},

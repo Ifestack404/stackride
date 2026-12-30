@@ -4,7 +4,7 @@
 // PAYSTACK_SECRET_KEY and is used only by api/paystack-verify.js — it must
 // never reach the browser. Wallet credit / ride payment is only applied
 // after the server confirms status=success with matching amount + currency.
-import { supabase } from './supabase.js'
+import { getSupabase } from './supabase.js'
 
 const publicKey = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY
 export const paystackConfigured = Boolean(publicKey)
@@ -88,6 +88,7 @@ export async function payWithPaystack({ email, amountNgn, purpose, metadata }) {
     paidAt: v.paidAt || new Date().toISOString(), testMode: paystackTestMode,
   }
   // Best-effort cloud record when signed in (payments table + RLS).
+  const supabase = await getSupabase()
   if (supabase) {
     try {
       const { data } = await supabase.auth.getUser()
