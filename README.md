@@ -54,3 +54,28 @@ Splash screen + status bar are configured in `capacitor.config.json`
 Google Play ($25 once) / Apple Developer ($99/yr) accounts. Supabase
 Google sign-in redirect must include the native app return URL when
 shipping native builds.
+
+## Real-launch integrations (env-gated, demo-safe)
+
+Every integration below is wired in and switches on when its env vars are
+set in Vercel (Production) + redeploy. Without keys the free/demo fallback
+keeps the app fully working. Live status: **/integrations** page (booleans
+only, never key values). Secrets never go in chat or client code.
+
+| Integration | Code | Env vars | Where to get keys | Fallback |
+|---|---|---|---|---|
+| Google Maps Places + Directions/traffic | `api/maps.js` server proxy | `VITE_GOOGLE_MAPS_API_KEY`, `GOOGLE_MAPS_SERVER_KEY` | console.cloud.google.com → enable Places API + Directions API → Credentials (restrict keys by domain/API; billing required) | OSM + Nominatim + OSRM |
+| Mapbox (alternative) | `api/maps.js` | `VITE_MAPBOX_TOKEN`, `MAPBOX_TOKEN` | account.mapbox.com → Access tokens | OSM stack |
+| Termii SMS OTP | `api/sms.js` | `TERMII_API_KEY`, `TERMII_SENDER_ID` | termii.com dashboard → API key; register/approve a Sender ID | Labelled demo code in-app |
+| Twilio Verify (alternative) | `api/sms.js` | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID` | console.twilio.com → Verify → create service | Demo code |
+| Firebase Cloud Messaging | `public/firebase-messaging-sw.js`, `registerPush()` | `VITE_FIREBASE_*` (6 vars incl. VAPID) | console.firebase.google.com → project → Web app config + Cloud Messaging → Web Push certificates (VAPID) | Local browser notifications |
+| Supabase Realtime driver GPS | `driver_locations` + realtime channel | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | supabase.com project → Settings → API; run `supabase/real-launch-schema.sql` | Simulated movement |
+| Resend email receipts | `api/email.js` | `RESEND_API_KEY`, `EMAIL_FROM` | resend.com → API Keys; verify your domain for a custom sender | In-app receipt |
+| SendGrid (alternative) | `api/email.js` | `SENDGRID_API_KEY`, `EMAIL_FROM` | sendgrid.com → API Keys; verify sender identity | In-app receipt |
+| VerifyMe / QoreID KYC | `api/kyc.js` | `VERIFYME_API_KEY` (+ optional `VERIFYME_BASE_URL`, `VERIFYME_VERIFY_PATH`) | app.verifyme.ng — business approval required; confirm exact endpoint in your issued docs | Demo pending review |
+| Smile ID KYC (alternative) | `api/kyc.js` | `SMILE_PARTNER_ID`, `SMILE_API_KEY`, `SMILE_ENVIRONMENT=sandbox` | usesmileid.com portal → partner ID + API key (sandbox first) | Demo pending review |
+| Paystack split + driver payouts | `api/paystack-split.js` | `PAYSTACK_SECRET_KEY` (sk_test_ first), `PAYSTACK_ALLOW_LIVE_PAYOUTS` | dashboard.paystack.com → Developers → API Keys. Subaccounts/splits/transfers need a registered business + compliance for live money; live payouts stay blocked until `PAYSTACK_ALLOW_LIVE_PAYOUTS=true` | Demo payout queue |
+
+Also run `supabase/real-launch-schema.sql` (push_tokens, driver_locations,
+driver_kyc, payout_requests + RLS + Realtime publication) in the Supabase
+SQL Editor. KYC stores status/reference only — never raw ID numbers.

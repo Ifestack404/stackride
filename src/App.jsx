@@ -5,6 +5,7 @@ import {CITIES,PLACES,CLASSES,DRIVERS,PROMOS,SEED_TRIPS,FAQS,routeStats,fareFor,
 import {Button,Badge,Card,Input,Label,Switch,Tabs,Progress,Avatar,Accordion,Dialog,Toasts,Stars} from './ui.jsx'
 import {supabase,supabaseReady} from './supabase.js'
 import {payWithPaystack,paystackConfigured,paystackTestMode} from './payments.js'
+import {clientConfig,mapsConfigured,mapsPlaces,mapsDirections,smsSend,smsVerify,emailReceipt,kycVerify,paystackSplit,registerPush,broadcastDriverLocation,subscribeDriverLocation,watchGeolocation,fetchIntegrationStatus} from './integrations.js'
 
 const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}}
 const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v))
@@ -75,7 +76,7 @@ function InstallButton({className=''}){
 }
 function Header(){
   const{theme,setTheme,city,setCity,user}=useApp();const[open,setOpen]=useState(false)
-  const links=[['/','Home'],['/ride','Book a ride'],['/history','Trips'],['/wallet','Wallet'],['/pricing','Pricing'],['/driver','Drive'],['/admin','Admin']]
+  const links=[['/','Home'],['/ride','Book a ride'],['/history','Trips'],['/wallet','Wallet'],['/pricing','Pricing'],['/driver','Drive'],['/admin','Admin'],['/integrations','Integrations']]
   return <header className="header"><div className="wrap header-in">
     <Link to="/" className="logo"><span className="logo-mark">S</span>Stack<b>Ride</b></Link>
     <nav className="nav">{links.map(([to,l])=><NavLink key={to} to={to} className={({isActive})=>isActive?'active':''}>{l}</NavLink>)}</nav>
@@ -87,7 +88,7 @@ function Header(){
       <button className="icon-btn burger" aria-label="Menu" onClick={()=>setOpen(!open)}>{open?<X size={20}/>:<Menu size={20}/>}</button>
     </div>
   </div>
-  {open&&<nav className="mobile-nav">{links.map(([to,l])=><NavLink key={to} to={to} onClick={()=>setOpen(false)}>{l}</NavLink>)}<NavLink to="/saved" onClick={()=>setOpen(false)}>Saved places</NavLink><NavLink to="/safety" onClick={()=>setOpen(false)}>Safety</NavLink><NavLink to="/support" onClick={()=>setOpen(false)}>Support</NavLink><NavLink to="/account" onClick={()=>setOpen(false)}>Account</NavLink></nav>}
+  {open&&<nav className="mobile-nav">{links.map(([to,l])=><NavLink key={to} to={to} onClick={()=>setOpen(false)}>{l}</NavLink>)}<NavLink to="/saved" onClick={()=>setOpen(false)}>Saved places</NavLink><NavLink to="/safety" onClick={()=>setOpen(false)}>Safety</NavLink><NavLink to="/support" onClick={()=>setOpen(false)}>Support</NavLink><NavLink to="/integrations" onClick={()=>setOpen(false)}>Integrations</NavLink><NavLink to="/account" onClick={()=>setOpen(false)}>Account</NavLink></nav>}
   </header>
 }
 function Footer(){
@@ -98,7 +99,7 @@ function Footer(){
       <Badge tone="accent">Concept demo by IFE STACK</Badge></div>
       <div><h4>Ride</h4><Link to="/ride">Book a ride</Link><Link to="/pricing">Pricing</Link><Link to="/saved">Saved places</Link><Link to="/history">Trip history</Link></div>
       <div><h4>Drive</h4><Link to="/driver">Driver dashboard</Link><Link to="/admin">Admin overview</Link><Link to="/wallet">Wallet</Link></div>
-      <div><h4>Trust</h4><Link to="/safety">Safety</Link><Link to="/support">Support & FAQ</Link><Link to="/account">Account</Link></div>
+      <div><h4>Trust</h4><Link to="/safety">Safety</Link><Link to="/support">Support & FAQ</Link><Link to="/account">Account</Link><Link to="/integrations">Integrations status</Link></div>
       <div><h4>Want an app like this?</h4><p>IFE STACK builds MVPs, web apps and automations.</p><a className="btn btn-primary" href="https://ifeoluwaportfolio-ten.vercel.app/contact" target="_blank" rel="noreferrer">Hire IFE STACK</a>
       <a className="btn btn-ghost" href="https://wa.me/2348055246808" target="_blank" rel="noreferrer">WhatsApp</a><InstallButton/></div>
     </div>
@@ -144,6 +145,8 @@ function PlaceSearch({label,value,onChange,city,placeholder}){
   const[q,setQ]=useState('');const[open,setOpen]=useState(false);const[geo,setGeo]=useState([]);const{toast}=useApp()
   const local=PLACES.filter(p=>p.city===city&&((p.name+' '+p.area).toLowerCase().includes(q.toLowerCase())))
   useEffect(()=>{if(q.length<4){setGeo([]);return}const t=setTimeout(async()=>{
+    const viaMaps=await mapsPlaces(q,CITIES[city].name) // Google Places/Mapbox when keys set
+    if(viaMaps){setGeo(viaMaps.map(x=>({...x,city})));return}
     try{const r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=4&q=${encodeURIComponent(q+', '+CITIES[city].name)}`);const j=await r.json()
     setGeo(j.map((x,i)=>({id:'geo-'+i,city,name:x.display_name.split(',').slice(0,2).join(','),area:x.display_name.split(',').slice(2,4).join(','),lat:+x.lat,lng:+x.lon,icon:'🔎'})))}catch{setGeo([])}
   },600);return ()=>clearTimeout(t)},[q,city])
@@ -171,7 +174,7 @@ function BookingPanel({compact=false,onRoute}){
   const points=[from,...stops,to].filter(Boolean)
   const fallback=from&&to?points.slice(1).reduce((a,p,i)=>{const st=routeStats(points[i],p);return{km:+(a.km+st.km).toFixed(1),mins:a.mins+st.mins}},{km:0,mins:0}):null
   useEffect(()=>{if(!from||!to)return;let live=true;setRouting(true)
-    const t=setTimeout(()=>{osrmRoute(points).then(r=>{if(live){setRoute(r);setRouting(false)}})
+    const t=setTimeout(()=>{(async()=>{const viaMaps=await mapsDirections(points);if(viaMaps)return viaMaps;return osrmRoute(points)})().then(r=>{if(live){setRoute(r);setRouting(false)}})
       .catch(()=>{if(live){setRoute(null);setRouting(false)}})},350)
     return ()=>{live=false;clearTimeout(t)}},[from,to,JSON.stringify(stops.map(x=>x.id))])
   const stats=route||fallback
@@ -222,7 +225,7 @@ function BookingPanel({compact=false,onRoute}){
       <button className="chip" onClick={()=>{setFrom(airport);toast('Airport pickup set — driver meets you at arrivals')}}>From airport</button>
       <Input placeholder="Flight no. (optional)" value={flight} onChange={e=>setFlight(e.target.value.toUpperCase())} aria-label="Flight number"/></div>}
     {stats&&<div className="route-meta"><span><RouteIcon size={15}/> {stats.km} km</span><span><Clock size={15}/> ~{stats.mins} min</span>
-      <Badge tone={route?'ok':''}>{routing?'Routing…':route?'Real road route · OSRM':'Estimated route'}</Badge>
+      <Badge tone={route?'ok':''}>{routing?'Routing…':route?'Real road route · '+(route.source||'OSRM'):'Estimated route'}</Badge>
       {surge.mult>1&&<button className="surge-btn" onClick={()=>setShowSurge(!showSurge)}><Badge tone="warn">Surge ×{surge.mult} — why?</Badge></button>}</div>}
     {showSurge&&<p className="surge-why">⚡ {surge.why} Wait ~20 min and surge usually drops — or book StackBike to beat traffic.</p>}
     <div className="class-list" role="radiogroup" aria-label="Car class">
@@ -296,12 +299,14 @@ function RidePage(){
 }
 
 function TripPage(){
-  const{setTrips,setWallet,setPoints,toast}=useApp();const nav=useNavigate()
+  const{setTrips,setWallet,setPoints,toast,user}=useApp();const nav=useNavigate()
+  const[livePos,setLivePos]=useState(null);const[emailing,setEmailing]=useState(false)
   const data=useMemo(()=>{try{return JSON.parse(sessionStorage.getItem('sr-active-trip'))}catch{return null}},[])
   const[stage,setStage]=useState('matching');const[progress,setProgress]=useState(0);const[rating,setRating]=useState(0);const[tip,setTip]=useState(0);const[done,setDone]=useState(false)
   const[chat,setChat]=useState([{from:'driver',text:'Hello! I am on my way to your pickup point.'}]);const[chatText,setChatText]=useState('')
   const sendChat=t=>{const text=(t||chatText).trim();if(!text)return;setChat(c=>[...c,{from:'rider',text}]);setChatText('')
     setTimeout(()=>setChat(c=>[...c,{from:'driver',text:'Noted, thank you. See you shortly 👍'}]),1200)}
+  useEffect(()=>{if(!data)return;return subscribeDriverLocation('demo-driver',p=>setLivePos([p.lat,p.lng]))},[data])
   const driver=useMemo(()=>{if(!data)return DRIVERS[0];const pool=DRIVERS.filter(d=>d.city===data.city&&d.classes.includes(data.clsId)&&d.online);return pool[0]||DRIVERS.find(d=>d.city===data.city)||DRIVERS[0]},[data])
   useEffect(()=>{if(!data)return;const t=setTimeout(()=>{setStage('arriving');toast(driver.name+' is on the way');notify('Your StackRide driver is on the way 🚗',driver.name+' · '+driver.car+' · '+driver.plate)},2600);return ()=>clearTimeout(t)},[])
   useEffect(()=>{if(stage!=='arriving'&&stage!=='intrip')return;const iv=setInterval(()=>setProgress(p=>{
@@ -313,8 +318,9 @@ function TripPage(){
   const lerp=(a,b,t)=>a+(b-a)*t
   const routePoint=t=>coords&&coords.length>1?coords[Math.min(coords.length-1,Math.floor(t*(coords.length-1)))]
     :[lerp(from.lat,to.lat,t),lerp(from.lng,to.lng,t)]
-  const carPos=stage==='arriving'?[lerp(from.lat-0.02,from.lat,progress/100),lerp(from.lng-0.02,from.lng,progress/100)]
+  const simPos=stage==='arriving'?[lerp(from.lat-0.02,from.lat,progress/100),lerp(from.lng-0.02,from.lng,progress/100)]
     :stage==='intrip'||stage==='complete'?routePoint(progress/100):null
+  const carPos=livePos&&stage!=='complete'?livePos:simPos
   const eta=stage==='arriving'?Math.max(1,Math.ceil((100-progress)/25)):Math.max(1,Math.ceil(stats.mins*(100-progress)/100))
   const cancel=()=>{setTrips(t=>[{id:'SR-'+Date.now().toString().slice(-4),date:new Date().toISOString().slice(0,16).replace('T',' '),from:from.name,to:to.name,cls:cls.name,fare:0,city,status:'cancelled',driver:driver.name,rating:0},...t]);toast('Trip cancelled');nav('/ride')}
   const finish=()=>{const total=fare+tip;if(pay==='wallet')setWallet(w=>Math.max(0,w-total));setPoints(p=>p+pointsFor(fare))
@@ -329,7 +335,7 @@ function TripPage(){
   <div className="ride-grid"><div>
     <RideMap city={city} from={from} to={to} stops={stops} coords={coords} carPos={carPos} height={480}/>
     <div className="stage-bar">{['matching','arriving','intrip','complete'].map((s,i)=><span key={s} className={['matching','arriving','intrip','complete'].indexOf(stage)>=i?'on':''}>{['Matching','Arriving','On trip','Done'][i]}</span>)}</div>
-    {(stage==='arriving'||stage==='intrip')&&<><Progress value={progress}/><p className="muted">{stage==='arriving'?'Arriving in ~'+eta+' min':'ETA ~'+eta+' min · '+stats.km+' km route'}</p></>}
+    {(stage==='arriving'||stage==='intrip')&&<><Progress value={progress}/><p className="muted">{stage==='arriving'?'Arriving in ~'+eta+' min':'ETA ~'+eta+' min · '+stats.km+' km route'}{livePos?' · 📡 live driver GPS (Supabase Realtime)':' · simulated position'}</p></>}
   </div>
   <div className="stack">
     {stage==='matching'?<Card className="matching"><div className="radar"/><h3>Matching nearby {cls.name} drivers…</h3><p className="muted">{from.name} → {to.name}</p><Button variant="danger" onClick={cancel}>Cancel request</Button></Card>
@@ -367,7 +373,12 @@ function TripPage(){
       <Button className="big" onClick={finish}>Pay & save receipt</Button></Card>}
     {done&&<Card className="receipt"><Check size={28} className="ok-icon"/><h3>Thanks for riding StackRide</h3>
       <p className="muted">Receipt saved. {rating?('You rated '+rating+'★.'):''}</p>
-      <div className="row-gap"><Link to="/history"><Button>View history</Button></Link><Link to="/ride"><Button variant="ghost">Book another</Button></Link></div></Card>}
+      <div className="row-gap"><Link to="/history"><Button>View history</Button></Link><Link to="/ride"><Button variant="ghost">Book another</Button></Link>
+      <Button variant="ghost" disabled={emailing} onClick={async()=>{const to=user?.email;if(!to||to.endsWith('.demo'))return toast('Sign in with a real email to receive receipts')
+        setEmailing(true);const r=await emailReceipt({to,subject:'Your StackRide receipt — '+from.name+' → '+to.name,
+        text:'StackRide receipt: '+from.name+' to '+to.name+', '+cls.name+', total '+money(fare+tip,city)+(paymentRef?', ref '+paymentRef:'')+'. Thanks for riding!',
+        html:'<h2>StackRide receipt</h2><p>'+from.name+' → '+to.name+'</p><p>'+cls.name+' · <b>'+money(fare+tip,city)+'</b>'+(paymentRef?' · Ref '+paymentRef:'')+'</p><p>Thanks for riding StackRide.</p>'})
+        setEmailing(false);toast(r.configured?'Receipt emailed via '+r.provider+' ✓':r.message)}}>{emailing?'Sending…':'📧 Email receipt'}</Button></div></Card>}
   </div></div></section>
 }
 
@@ -480,6 +491,7 @@ function Driver(){
       {online&&!requests.length&&<p className="muted">No requests right now. New requests appear here with fare upfront.</p>}
       {!online&&<p className="muted">You are offline. Toggle online when ready to drive.</p>}</Card>
   </div>
+  <DriverExtras/>
   <Card className="section"><h3>Recent trips</h3>{SEED_TRIPS.filter(t=>t.status==='completed').map(t=>
     <div key={t.id} className="mini-row"><span><b>{t.from} → {t.to}</b><small>{t.date} · {t.cls}</small></span><b>{money(t.fare,t.city)}</b></div>)}</Card>
   </section>
@@ -569,8 +581,10 @@ function Account(){
   <div className="stack">
     <Card><h3>Quick links</h3>{[['/history','Trip history'],['/wallet','Wallet & promos'],['/saved','Saved places'],['/safety','Safety centre'],['/support','Support']].map(([to,l])=>
     <Link key={to} to={to} className="mini-row link-row"><span>{l}</span><ChevronRight size={16}/></Link>)}</Card>
-    <Card><h3>Notifications</h3><p className="muted">Driver arrival, scheduled-ride reminders (30 min before), payment receipts and SOS alerts.</p>
+    <PhoneOtp/>
+    <Card><h3>Notifications</h3><p className="muted">Driver arrival, scheduled-ride reminders (30 min before), payment receipts and SOS alerts. {clientConfig.firebase?'Firebase push configured.':'Local notifications active — add Firebase env vars for real push.'}</p>
     <Button variant="ghost" onClick={()=>enableNotifications(toast)}><Bell size={16}/> Enable notifications</Button>
+    <Button variant="ghost" onClick={async()=>{const r=await registerPush();toast(r.message)}}>Register push (FCM)</Button>
     <Button variant="ghost" onClick={()=>{notify('StackRide test 🔔','Notifications are working.');toast('Test notification sent (if permission granted)')}}>Send test</Button></Card>
     <Card><h3>Install StackRide</h3><p className="muted">Installable web app — full-screen booking, offline shell, Book/History home-screen shortcuts.</p>
     <InstallButton/>
@@ -592,6 +606,118 @@ function SharedTrip(){
   <p className="muted small">Shared from the StackRide concept demo. In the full build this page updates live on a map.</p>
   <Link to="/ride"><Button>Book your own ride</Button></Link></Card></section>
 }
+
+/* ---------- Real-launch integrations UI ---------- */
+function Integrations(){
+  const[server,setServer]=useState(null)
+  useEffect(()=>{fetchIntegrationStatus().then(j=>setServer(j.server||{}))},[])
+  const rows=[
+    ['🗺️ Google Maps / Mapbox','Places autocomplete + Directions with live traffic (server proxy)',
+      clientConfig.googleMaps||clientConfig.mapbox||server?.googleMaps||server?.mapbox,'OpenStreetMap + Nominatim + OSRM (free, active now)','VITE_GOOGLE_MAPS_API_KEY + GOOGLE_MAPS_SERVER_KEY, or VITE_MAPBOX_TOKEN + MAPBOX_TOKEN'],
+    ['📱 Termii / Twilio SMS OTP','Phone verification codes for riders & drivers',
+      server?.termii||server?.twilio,'Demo OTP code shown in-app (labelled)','TERMII_API_KEY + TERMII_SENDER_ID, or TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN + TWILIO_VERIFY_SERVICE_SID'],
+    ['🔔 Firebase Cloud Messaging','Real push: driver arriving, receipts, promos',
+      clientConfig.firebase,'Local browser notifications','VITE_FIREBASE_API_KEY / AUTH_DOMAIN / PROJECT_ID / MESSAGING_SENDER_ID / APP_ID / VAPID_KEY'],
+    ['📡 Supabase Realtime GPS','Live driver position streamed to rider map',
+      clientConfig.supabase,'Simulated driver movement','VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY, run supabase/real-launch-schema.sql'],
+    ['📧 Resend / SendGrid','Email receipts after every trip',
+      server?.resend||server?.sendgrid,'In-app receipt + history','RESEND_API_KEY or SENDGRID_API_KEY (+ EMAIL_FROM)'],
+    ['🪪 VerifyMe / Smile ID KYC','Driver NIN / licence / BVN verification',
+      server?.verifyme||server?.smileId,'Demo pending-review status','VERIFYME_API_KEY, or SMILE_PARTNER_ID + SMILE_API_KEY'],
+    ['💳 Paystack split & payouts','Driver subaccounts, fare split, bank payouts',
+      server?.paystack,'Demo payout queue (no money moves)','PAYSTACK_SECRET_KEY (sk_test_ first) + VITE_PAYSTACK_PUBLIC_KEY'],
+  ]
+  return <section className="wrap section"><h1>Integrations</h1>
+  <p className="muted">Real-launch APIs are wired in and env-gated: add keys in Vercel and each one switches on — without keys the free/demo fallback keeps the app fully working. Key values are never shown here.</p>
+  <div className="stack">{rows.map(([t,d,on,fallback,vars])=><Card key={t} className="mini-row big-row">
+    <span><b>{t}</b><small>{d}</small><small>{on?'Live provider active':'Fallback: '+fallback}</small><small>Env: {vars}</small></span>
+    <Badge tone={on?'ok':'warn'}>{server===null?'Checking…':on?'Configured ✓':'Not configured'}</Badge></Card>)}</div>
+  <Card className="section"><h3>How to switch one on</h3>
+  <p className="muted">Vercel → stackride → Settings → Environment Variables (Production) → add the vars above → Redeploy. Secrets (server keys) never go in chat or client code. Full per-provider setup is in the repo README.</p>
+  <div className="row-gap"><Link to="/account"><Button variant="ghost">Test phone OTP</Button></Link>
+  <Link to="/driver"><Button variant="ghost">Driver KYC & payout</Button></Link></div></Card></section>
+}
+function PhoneOtp(){
+  const{toast,user,setUser}=useApp();const[phone,setPhone]=useState(load('sr-phone',''))
+  const[code,setCode]=useState('');const[pinId,setPinId]=useState(null);const[demoCode,setDemoCode]=useState(null)
+  const[verified,setVerified]=useState(()=>load('sr-phone-verified',false));const[busy,setBusy]=useState(false)
+  const send=async()=>{if(!/^\+?\d{10,15}$/.test(phone.replace(/[^\d+]/g,'')))return toast('Enter phone with country code, e.g. +234…')
+    setBusy(true);const r=await smsSend(phone);setBusy(false)
+    if(r.configured&&r.pinId){setPinId(r.pinId);setDemoCode(null);toast('Code sent via '+r.provider+' 📱')}
+    else if(r.demo){const c=String(Math.floor(100000+Math.random()*900000));setDemoCode(c);setPinId('demo')
+      toast('Demo mode — your code is '+c+' (SMS provider not configured)')}
+    else toast(r.message||'Could not send code')}
+  const verify=async()=>{setBusy(true)
+    const ok=pinId==='demo'?code===demoCode:(await smsVerify(phone,pinId,code)).verified
+    setBusy(false)
+    if(ok){setVerified(true);save('sr-phone',phone);save('sr-phone-verified',true)
+      if(user)setUser({...user,phone});toast('Phone verified ✓')}
+    else toast('Wrong or expired code — try again')}
+  return <Card><h3>📱 Phone verification {verified&&<Badge tone="ok">Verified ✓</Badge>}</h3>
+  <p className="muted">SMS OTP via Termii/Twilio when configured; labelled demo code otherwise.</p>
+  <Label>Phone number</Label><Input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+234 800 000 0000" inputMode="tel"/>
+  <div className="row-gap"><Button variant="ghost" onClick={send} disabled={busy}>{busy?'Sending…':'Send code'}</Button></div>
+  {pinId&&<><Label>6-digit code</Label><Input value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,'').slice(0,6))} placeholder="123456" inputMode="numeric"/>
+  <Button onClick={verify} disabled={busy||code.length!==6}>Verify phone</Button></>}
+  </Card>
+}
+function DriverExtras(){
+  const{city,toast}=useApp()
+  const[gps,setGps]=useState(false);const[gpsMsg,setGpsMsg]=useState('')
+  const[kyc,setKyc]=useState(()=>load('sr-kyc',{status:'not started'}))
+  const[form,setForm]=useState({fullName:'',phone:'',idType:'nin',idNumber:'',consent:false})
+  const[payForm,setPayForm]=useState({name:'',bankCode:'',accountNumber:'',amount:''})
+  const[payouts,setPayouts]=useState(()=>load('sr-payouts',[]));const[busy,setBusy]=useState(false)
+  useEffect(()=>{if(!gps)return;let stop=()=>{};let sim=null
+    const places=PLACES.filter(p=>p.city===city);let i=0
+    const push=pos=>broadcastDriverLocation({driverKey:'demo-driver',...pos,status:'online'})
+      .then(ok=>setGpsMsg(ok?'📡 Broadcasting live GPS via Supabase Realtime':'GPS on — sign in + run real-launch schema to stream'))
+    stop=watchGeolocation(pos=>push(pos),()=>{ // simulated fallback route
+      sim=setInterval(()=>{const a=places[i%places.length],b=places[(i+1)%places.length];i++
+        push({lat:(a.lat+b.lat)/2,lng:(a.lng+b.lng)/2})},4000)})
+    return ()=>{stop();if(sim)clearInterval(sim)}},[gps,city])
+  const submitKyc=async()=>{if(!form.consent)return toast('Tick consent first')
+    setBusy(true);const r=await kycVerify(form);setBusy(false)
+    const rec={status:r.status||'pending',provider:r.provider||'Demo review',reference:r.reference||'',at:new Date().toLocaleString()}
+    setKyc(rec);save('sr-kyc',rec);toast(r.configured?'KYC '+rec.status+' via '+rec.provider:'Demo KYC pending review — add VERIFYME_API_KEY or SMILE keys to verify for real')}
+  const submitPayout=async()=>{setBusy(true)
+    const r=await paystackSplit({action:'payout',name:payForm.name,bankCode:payForm.bankCode,
+      accountNumber:payForm.accountNumber,amountNgn:Number(payForm.amount),reason:'StackRide driver payout'})
+    setBusy(false)
+    const rec={amount:Number(payForm.amount)||0,status:r.configured?(r.status||'processing'):'queued (demo)',
+      reference:r.reference||'DEMO-'+Date.now().toString(36).toUpperCase(),at:new Date().toLocaleString(),testMode:r.testMode!==false}
+    const next=[rec,...payouts].slice(0,6);setPayouts(next);save('sr-payouts',next)
+    toast(r.configured?'Payout '+rec.status+(r.testMode?' (Paystack test mode)':''):(r.message||'Payout queued (demo)'))}
+  return <div className="grid2 section">
+  <Card><h3>📡 Live GPS broadcast</h3>
+    <p className="muted">Streams your position to the rider map via Supabase Realtime (real geolocation, simulated fallback).</p>
+    <span className="online-toggle"><Badge tone={gps?'ok':'warn'}>{gps?'Broadcasting':'Off'}</Badge>
+    <Switch checked={gps} onChange={v=>{setGps(v);toast(v?'GPS broadcast on':'GPS broadcast off')}} label="GPS"/></span>
+    {gpsMsg&&<p className="muted small">{gpsMsg}</p>}</Card>
+  <Card><h3>🪪 Driver KYC <Badge tone={kyc.status==='verified'?'ok':'warn'}>{kyc.status}</Badge></h3>
+    <p className="muted">VerifyMe/QoreID or Smile ID when configured; demo pending review otherwise. ID numbers are sent to the provider only, never stored here.</p>
+    <Label>Full legal name</Label><Input value={form.fullName} onChange={e=>setForm({...form,fullName:e.target.value})} placeholder="As on your ID"/>
+    <Label>Phone</Label><Input value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})} placeholder="+234…"/>
+    <Label>ID type</Label><select className="input" value={form.idType} onChange={e=>setForm({...form,idType:e.target.value})} aria-label="ID type">
+      <option value="nin">NIN</option><option value="drivers_license">Driver's licence (FRSC)</option><option value="bvn">BVN</option></select>
+    <Label>ID number</Label><Input value={form.idNumber} onChange={e=>setForm({...form,idNumber:e.target.value})} placeholder="ID number"/>
+    <label className="muted small"><input type="checkbox" checked={form.consent} onChange={e=>setForm({...form,consent:e.target.checked})}/> I consent to identity verification</label>
+    <Button onClick={submitKyc} disabled={busy}>{busy?'Verifying…':'Verify identity'}</Button>
+    {kyc.reference&&<p className="muted small">{kyc.provider} · {kyc.reference} · {kyc.at}</p>}</Card>
+  <Card><h3>💳 Request payout</h3>
+    <p className="muted">Paystack split/transfer to your bank. Test mode until compliance + live keys; live payouts stay blocked until explicitly enabled.</p>
+    <Label>Account name</Label><Input value={payForm.name} onChange={e=>setPayForm({...payForm,name:e.target.value})} placeholder="Bank account name"/>
+    <Label>Bank code</Label><Input value={payForm.bankCode} onChange={e=>setPayForm({...payForm,bankCode:e.target.value})} placeholder="e.g. 058 GTBank, 011 FirstBank"/>
+    <Label>Account number</Label><Input value={payForm.accountNumber} onChange={e=>setPayForm({...payForm,accountNumber:e.target.value.replace(/\D/g,'').slice(0,10)})} placeholder="10 digits" inputMode="numeric"/>
+    <Label>Amount (₦)</Label><Input type="number" value={payForm.amount} onChange={e=>setPayForm({...payForm,amount:e.target.value})} placeholder="214500"/>
+    <Button onClick={submitPayout} disabled={busy}>{busy?'Processing…':'Request payout'}</Button>
+    {payouts.map((x,i)=><div key={i} className="mini-row"><span><b>{money(x.amount,'lagos')}</b><small>{x.reference} · {x.at}{x.testMode?' · test mode':''}</small></span><Badge tone="warn">{x.status}</Badge></div>)}</Card>
+  <Card><h3>🔀 Fare split setup</h3>
+    <p className="muted">Driver subaccounts + percentage splits are ready in <code>api/paystack-split.js</code> (create-subaccount / create-split). Platform keeps its commission, driver share settles to their bank automatically once live compliance is approved.</p>
+    <Link to="/integrations"><Button variant="ghost">Integration status</Button></Link></Card>
+  </div>
+}
+
 function NotFound(){return <section className="wrap section empty"><h1>404 — wrong turn</h1><p className="muted">This page is not on the route.</p><Link to="/"><Button>Back home</Button></Link></section>}
 
 export default function App(){
@@ -601,7 +727,7 @@ export default function App(){
     <Route path="/" element={<Home/>}/><Route path="/ride" element={<RidePage/>}/><Route path="/trip" element={<TripPage/>}/>
     <Route path="/history" element={<History/>}/><Route path="/wallet" element={<Wallet/>}/><Route path="/saved" element={<Saved/>}/>
     <Route path="/shared" element={<SharedTrip/>}/><Route path="/driver" element={<Driver/>}/><Route path="/admin" element={<Admin/>}/><Route path="/pricing" element={<Pricing/>}/>
-    <Route path="/safety" element={<Safety/>}/><Route path="/support" element={<Support/>}/><Route path="/account" element={<Account/>}/>
+    <Route path="/safety" element={<Safety/>}/><Route path="/support" element={<Support/>}/><Route path="/account" element={<Account/>}/><Route path="/integrations" element={<Integrations/>}/>
     <Route path="*" element={<NotFound/>}/>
   </Routes></Layout></BrowserRouter></Provider>
 }
